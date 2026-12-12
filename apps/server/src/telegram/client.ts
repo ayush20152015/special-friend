@@ -4,6 +4,15 @@ export interface TelegramApi {
   sendTyping(chatId: number | string): Promise<void>;
   setWebhook(url: string, secretToken: string): Promise<void>;
   setMyCommands(commands: Array<{ command: string; description: string }>): Promise<void>;
+  getWebhookInfo(): Promise<WebhookInfo>;
+}
+
+/** The parts of Telegram's getWebhookInfo we use. Contains no message content. */
+export interface WebhookInfo {
+  url: string;
+  pending_update_count: number;
+  last_error_date?: number;
+  last_error_message?: string;
 }
 
 export class TelegramApiError extends Error {
@@ -17,7 +26,7 @@ export class TelegramApiError extends Error {
 export class TelegramClient implements TelegramApi {
   constructor(private token: string, private fetchImpl: typeof fetch = fetch) {}
 
-  private async call(method: string, body: Record<string, unknown>): Promise<void> {
+  private async call<T = unknown>(method: string, body: Record<string, unknown>): Promise<T> {
     const res = await this.fetchImpl(`https://api.telegram.org/bot${this.token}/${method}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -29,22 +38,28 @@ export class TelegramClient implements TelegramApi {
       // Telegram's description is about the request (e.g. "bot was blocked by the user"), not message content.
       throw new TelegramApiError(method, res.status, String(j?.description ?? ""));
     }
+    const j: any = await res.json().catch(() => null);
+    return j?.result as T;
   }
 
   sendMessage(chatId: number | string, text: string) {
-    return this.call("sendMessage", { chat_id: chatId, text });
+    return this.call<void>("sendMessage", { chat_id: chatId, text });
   }
 
   sendTyping(chatId: number | string) {
-    return this.call("sendChatAction", { chat_id: chatId, action: "typing" });
+    return this.call<void>("sendChatAction", { chat_id: chatId, action: "typing" });
   }
 
   setWebhook(url: string, secretToken: string) {
-    return this.call("setWebhook", { url, secret_token: secretToken, allowed_updates: ["message"] });
+    return this.call<void>("setWebhook", { url, secret_token: secretToken, allowed_updates: ["message"] });
+  }
+
+  getWebhookInfo() {
+    return this.call<WebhookInfo>("getWebhookInfo", {});
   }
 
   setMyCommands(commands: Array<{ command: string; description: string }>) {
-    return this.call("setMyCommands", { commands });
+    return this.call<void>("setMyCommands", { commands });
   }
 }
 

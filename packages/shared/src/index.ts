@@ -7,6 +7,17 @@ export const HealthResponse = z.object({
   db: z.enum(["ok", "error"]),
   /** Redis cache: optional; "down" degrades to Postgres and doesn't fail health. */
   cache: z.enum(["ok", "down", "disabled"]).optional(),
+  /** Telegram webhook state as last reported by Telegram (no secrets, no message content). */
+  telegram: z
+    .object({
+      webhook: z.enum(["ok", "repaired", "wrong_url", "delivery_errors", "unreachable", "unknown"]),
+      pendingUpdates: z.number().nullable(),
+      lastError: z.string().nullable(),
+      lastErrorAt: z.string().nullable(),
+      checkedAt: z.string().nullable(),
+      repairs: z.number(),
+    })
+    .optional(),
   time: z.string(),
 });
 export type HealthResponse = z.infer<typeof HealthResponse>;

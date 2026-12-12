@@ -17,6 +17,7 @@ export interface AppDeps {
   checkDb: () => Promise<boolean>;
   /** Redis status for /health; omitted when there is no cache layer. */
   cacheStatus?: () => "ok" | "down" | "disabled";
+  telegramStatus?: () => NonNullable<import("@sf/shared").HealthResponse["telegram"]>;
   /** Optional so health-only tests don't need a database. */
   api?: {
     auth: AuthService;
@@ -43,7 +44,7 @@ export function createApp(deps: AppDeps) {
   if (deps.telegram) app.use(telegramRouter(deps.telegram.bot, deps.telegram.secret));
   app.use(rateLimit({ windowMs: 60_000, limit: deps.api?.requestsPerMinute ?? 120, standardHeaders: "draft-7", legacyHeaders: false }));
 
-  app.use(healthRouter(deps.checkDb, deps.cacheStatus));
+  app.use(healthRouter(deps.checkDb, deps.cacheStatus, deps.telegramStatus));
 
   if (deps.api) {
     const { auth, chat, requireAuth } = deps.api;

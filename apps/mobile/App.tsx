@@ -13,14 +13,14 @@ import {
 } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { MAX_MESSAGE_LENGTH, type ChatMessage } from "@sf/shared";
-import { api, ApiRequestError, clearCredentials, loadCredentials, saveCredentials, type Credentials } from "./src/api";
-import { SignIn } from "./src/SignIn";
+import { api, ApiRequestError, hasSession, logout } from "./src/api";
+import { AuthScreen } from "./src/AuthScreen";
 
 type LoadState = { kind: "loading" } | { kind: "ready" } | { kind: "error"; message: string };
 
 export default function App() {
-  const [signedIn, setSignedIn] = useState(() => loadCredentials() !== null);
-  const [signInError, setSignInError] = useState<string | null>(null);
+  const [signedIn, setSignedIn] = useState(hasSession);
+  const [authNotice, setAuthNotice] = useState<string | null>(null);
   const [load, setLoad] = useState<LoadState>({ kind: "loading" });
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [characterName, setCharacterName] = useState("Special Friend");
@@ -43,8 +43,9 @@ export default function App() {
       setLoad({ kind: "ready" });
     } catch (e) {
       if (e instanceof ApiRequestError && e.status === 401) {
-        clearCredentials();
-        setSignInError(e.code === "invalid_app_key" ? "That access code didn't work." : e.message);
+        // Expired or invalid session.
+        logout();
+        setAuthNotice("Please log in again.");
         setSignedIn(false);
         return;
       }
@@ -56,15 +57,14 @@ export default function App() {
     if (signedIn) start();
   }, [signedIn, start]);
 
-  const signIn = (c: Credentials) => {
-    saveCredentials(c);
-    setSignInError(null);
+  const onAuthed = () => {
+    setAuthNotice(null);
     setMessages([]);
     setSignedIn(true);
   };
 
   const signOut = () => {
-    clearCredentials();
+    logout();
     setConversationId(null);
     setMessages([]);
     setSignedIn(false);
@@ -83,6 +83,13 @@ export default function App() {
       setMessages((m) => [...m.filter((x) => x.id !== tempId), userMessage, reply]);
     } catch (e) {
       const err = e instanceof ApiRequestError ? e : null;
+      if (err?.status === 401) {
+        setMessages((m) => m.filter((x) => x.id !== tempId));
+        logout();
+        setAuthNotice("Your session expired. Please log in again.");
+        setSignedIn(false);
+        return;
+      }
       if (err && err.code.startsWith("llm_")) {
         // The server saved the message; only the reply failed.
         setReplyError(err.message);
@@ -122,13 +129,13 @@ export default function App() {
         <Text style={styles.subtitle}>AI character · not a real person</Text>
         {signedIn && (
           <Pressable onPress={signOut} accessibilityRole="button" style={styles.signOut}>
-            <Text style={styles.signOutText}>Sign out</Text>
+            <Text style={styles.signOutText}>Log out</Text>
           </Pressable>
         )}
       </View>
 
       {!signedIn ? (
-        <SignIn onSubmit={signIn} error={signInError} />
+        <AuthScreen onAuthed={onAuthed} notice={authNotice} />
       ) : load.kind === "loading" ? (
         <ActivityIndicator style={styles.flex} accessibilityLabel="Loading conversation" />
       ) : load.kind === "error" ? (

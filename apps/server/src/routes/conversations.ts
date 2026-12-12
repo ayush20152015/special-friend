@@ -11,19 +11,19 @@ const wrap =
 export function conversationsRouter(chat: ChatService) {
   const r = Router();
 
-  r.post("/conversations", wrap(async (_req, res) => {
+  r.post("/", wrap(async (_req, res) => {
     res.json({ conversation: await chat.getOrCreateConversation(res.locals.userId) });
   }));
 
-  r.get("/conversations/:id/messages", wrap(async (req, res) => {
+  r.get("/:id/messages", wrap(async (req, res) => {
     res.json({ messages: await chat.listMessages(res.locals.userId, req.params.id!) });
   }));
 
-  r.post("/conversations/:id/messages", validateBody(SendMessageRequest), wrap(async (req, res) => {
+  r.post("/:id/messages", validateBody(SendMessageRequest), wrap(async (req, res) => {
     res.status(201).json(await chat.sendMessage(res.locals.userId, req.params.id!, req.body.content));
   }));
 
-  r.post("/conversations/:id/retry", wrap(async (req, res) => {
+  r.post("/:id/retry", wrap(async (req, res) => {
     res.status(201).json(await chat.retry(res.locals.userId, req.params.id!));
   }));
 

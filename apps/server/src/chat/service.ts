@@ -16,6 +16,8 @@ export interface ChatDeps {
   prisma: PrismaClient;
   llm: LlmProvider;
   historyTurns: number;
+  /** Max messages a user can send in any rolling 24 hours (protects LLM spend). */
+  dailyMessageLimit?: number;
   retryBackoffMs?: number;
 }
 
@@ -29,7 +31,7 @@ export async function ensureCharacter(prisma: PrismaClient) {
   });
 }
 
-export function chatService({ prisma, llm, historyTurns, retryBackoffMs }: ChatDeps) {
+export function chatService({ prisma, llm, historyTurns, dailyMessageLimit = 100, retryBackoffMs }: ChatDeps) {
   async function getOwnedConversation(userId: string, conversationId: string) {
     const convo = await prisma.conversation.findFirst({
       where: { id: conversationId, userId },
@@ -99,6 +101,12 @@ export function chatService({ prisma, llm, historyTurns, retryBackoffMs }: ChatD
 
     async sendMessage(userId: string, conversationId: string, content: string) {
       const convo = await getOwnedConversation(userId, conversationId);
+      const sentToday = await prisma.message.count({
+        where: { role: "user", conversation: { userId }, createdAt: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) } },
+      });
+      if (sentToday >= dailyMessageLimit) {
+        throw new HttpError(429, "daily_limit_reached", "You've reached today's message limit. Try again tomorrow.");
+      }
       const userMessage = toChatMessage(await prisma.message.create({ data: { conversationId, role: "user", content } }));
       return { userMessage, reply: await reply(convo) };
     },

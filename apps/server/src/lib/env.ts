@@ -8,11 +8,13 @@ const EnvSchema = z.object({
   GEMINI_API_KEY: z.string().optional(),
   GEMINI_MODEL: z.string().default("gemini-flash-latest"),
   LLM_TIMEOUT_MS: z.coerce.number().int().positive().default(20_000),
-  APP_ACCESS_KEY: z.string().min(16).optional(),
+  JWT_SECRET: z.string().min(32).optional(),
+  JWT_EXPIRES_IN: z.string().default("7d"),
+  DAILY_MESSAGE_LIMIT: z.coerce.number().int().positive().default(100),
   HISTORY_TURNS: z.coerce.number().int().positive().max(50).default(20),
 });
 
-export type Env = z.infer<typeof EnvSchema>;
+export type Env = z.infer<typeof EnvSchema> & { JWT_SECRET: string };
 
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
   const parsed = EnvSchema.safeParse(source);
@@ -21,8 +23,10 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
     const names = parsed.error.issues.map((i) => i.path.join(".")).join(", ");
     throw new Error(`Invalid environment configuration: ${names}`);
   }
-  if (parsed.data.NODE_ENV === "production" && !parsed.data.APP_ACCESS_KEY) {
-    throw new Error("APP_ACCESS_KEY is required in production");
+  if (!parsed.data.JWT_SECRET) {
+    if (parsed.data.NODE_ENV === "production") throw new Error("JWT_SECRET is required in production");
+    // Local dev only: a fixed, clearly-fake secret so tokens survive server restarts.
+    parsed.data.JWT_SECRET = "dev-only-insecure-jwt-secret-change-me-0000";
   }
-  return parsed.data;
+  return parsed.data as Env;
 }

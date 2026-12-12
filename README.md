@@ -41,14 +41,18 @@ The server uses the free offline `mock` provider by default. To chat with Gemini
 2. In `.env`, set `LLM_PROVIDER=gemini` and `GEMINI_API_KEY=<your key>`.
 3. Restart `npm run dev:server`.
 
-## API (dev)
+## API
 
-All chat routes need the dev-only header `x-dev-user: <handle>` (3–40 chars: letters, digits, `_`, `-`).
-Real auth replaces this later (see `apps/server/src/lib/auth.ts`).
+Accounts use email + password. Passwords are hashed with bcrypt (cost 12). Sign-up and log-in return a JWT
+(HS256, signed with `JWT_SECRET`, valid for `JWT_EXPIRES_IN`). Send it as `Authorization: Bearer <token>`
+on every `/conversations` request. Each user can send `DAILY_MESSAGE_LIMIT` messages per rolling 24 hours.
 
 | Route | Purpose |
 |---|---|
-| `GET /health` | Server and database status |
+| `GET /health` | Server and database status (no login needed) |
+| `POST /auth/signup` `{email, password, displayName}` | Create an account; returns `{token, user}` |
+| `POST /auth/login` `{email, password}` | Returns `{token, user}` |
+| `GET /auth/me` | The logged-in user |
 | `POST /conversations` | Get or create your conversation with the character |
 | `GET /conversations/:id/messages` | History |
 | `POST /conversations/:id/messages` `{content}` | Send; returns `{userMessage, reply}`. If the AI fails: 502/503/504, user message kept |
@@ -62,15 +66,12 @@ in the Singapore region. **Every commit merged to `main` deploys automatically.*
 One-time setup:
 
 1. In the Render dashboard choose **New → Blueprint**, connect GitHub, and pick this repo (branch `main`).
-2. When asked, paste your `GEMINI_API_KEY`. Render generates `APP_ACCESS_KEY` for you.
+2. When asked, paste your `GEMINI_API_KEY`. Render generates `JWT_SECRET` for you.
 3. Wait for the first deploy, then open `https://<service>.onrender.com/health`. It should say `"db":"ok"`.
-4. To point the app at it, put these in `.env` and restart Expo:
-   - `EXPO_PUBLIC_API_URL=https://<service>.onrender.com`
-   - `EXPO_PUBLIC_APP_KEY=<the APP_ACCESS_KEY value from the service's Environment tab>`
+4. To point the mobile app at it, set `EXPO_PUBLIC_API_URL=https://<service>.onrender.com` in `.env` and restart Expo.
 
 The Blueprint also creates **`special-friend-web`**, a free static site built from the Expo app
-(`npm run build:web -w @sf/mobile`). Open its `onrender.com` URL, type any name and the `APP_ACCESS_KEY` as the
-access code. The code is saved in that browser only and is never built into the site.
+(`npm run build:web -w @sf/mobile`). Open its `onrender.com` URL and sign up with an email and password.
 To try the website locally: `npm run start -w @sf/mobile -- --web`.
 
 Migrations run automatically when the server starts (`prisma migrate deploy`).
@@ -78,8 +79,9 @@ Migrations run automatically when the server starts (`prisma migrate deploy`).
 Free-plan limits:
 - The server sleeps after about 15 minutes idle, so the first message after that takes 30–60 seconds.
 - Free Postgres databases expire 30 days after creation. Upgrade or recreate it before then.
-- `APP_ACCESS_KEY` is a shared code that keeps out casual strangers. Anyone you give it to can use the
-  site under any name, so it is not real security. Add real auth before a public launch.
+- Sign-up is open to anyone. The per-user daily limit and per-IP rate limits cap Gemini spend, but someone
+  could still make many accounts. Watch usage in Google AI Studio, and add email verification or invites if needed.
+- There is no password reset or email verification yet.
 
 ## Commands
 

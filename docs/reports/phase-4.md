@@ -97,8 +97,7 @@ user delete. It doesn't change or drop existing data.
 
 - Production uses the rules controller. The ML baseline stays research-only: it uses LLM-proposed labels,
   and MuRIL doesn't fit Render's free 512 MB instance.
-- `ml/scripts/serve.py` (the HTTP wrapper for the ML model) is **not written**. The server client and its
-  contract tests are ready for it.
+- `ml/scripts/serve.py` was added after this phase (see `ml/README.md` → Serving the model).
 - The rules detectors are keyword-based. Unusual phrasing gets the default `casual_chat` at 0.6 confidence.
 
 ## Next: Phase 5

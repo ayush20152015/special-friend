@@ -47,6 +47,37 @@ The baseline trains on CPU in seconds once the encoder weights are downloaded, b
 are computed once. To fine-tune the top encoder layers (`"unfreeze_top_layers": 2`, encoder learning rate
 2e-5), use a GPU. Fine-tuned encoder weights are written next to the heads and are git-ignored.
 
+## Serving the model
+
+`scripts/serve.py` serves an artifact over HTTP, using only the standard library on top of
+`BehaviourPredictor`. Point the server's `BEHAVIOUR_SERVICE_URL` at it.
+
+```bash
+cd ml && SF_BEHAVIOUR_TOKEN=<random 16+ chars> python scripts/serve.py artifacts/behaviour-v0-baseline-muril --port 8008
+```
+
+Then set these in the server's `.env`:
+
+```
+BEHAVIOUR_SERVICE_URL=http://127.0.0.1:8008
+BEHAVIOUR_SERVICE_TOKEN=<same token>
+```
+
+- **Endpoints:**
+  - `POST /predict {"context": [{"role", "content"}], "stage": "friends"|null}` returns `behaviour-output-v1`;
+  - `GET /health` returns the model and labels version.
+- **Input checks:** at most 20 turns, 2,000 characters per turn, a 64 KB body, the last turn from the user,
+  and a known stage. Bad input gets a 400 that names the field and never echoes the content.
+- **Output check:** every response is validated against `schemas/behaviour_output.v1.json`. Off-contract
+  output gets a 500, and the server then uses its rules.
+- **Logs** carry the intent, confidence, fallback flag, turn count and latency, never text.
+- **Auth:** with `SF_BEHAVIOUR_TOKEN` set, `/predict` needs `Authorization: Bearer <token>`.
+- **Resources:** the first start downloads the pinned encoder (MuRIL is about 950 MB). It needs roughly
+  1.5 GB of RAM, so it **does not fit Render's free 512 MB plan**. Predictions take 45–120 ms on a laptop
+  CPU.
+- **The server always applies its safety policy to the model's output.** The baseline artifacts are
+  **research-only** (labels are `llm_proposed`): run them locally to compare, not for real users.
+
 ## Reproducibility
 
 Each artifact's `artifact.json` holds:

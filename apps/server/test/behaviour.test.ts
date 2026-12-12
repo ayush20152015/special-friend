@@ -120,6 +120,16 @@ describe("remote controller", () => {
   const input = { message: "I got the job!", context: [{ role: "user" as const, content: "I got the job!" }], stage: 2 };
   const valid = { ...rulesController({ message: "x", stage: 2 }), model_version: "behaviour-v0-test", confidence: 0.9 };
 
+  it("sends the bearer token when configured", async () => {
+    let auth: string | null = null;
+    const f = (async (_u: unknown, init: RequestInit) => {
+      auth = new Headers(init.headers).get("authorization");
+      return new Response(JSON.stringify(valid));
+    }) as unknown as typeof fetch;
+    await remoteBehaviour("http://ml.test", { fetchImpl: f, token: "t".repeat(20) }).predict(input);
+    expect(auth).toBe(`Bearer ${"t".repeat(20)}`);
+  });
+
   it("uses valid output", async () => {
     const f = (async () => new Response(JSON.stringify(valid))) as unknown as typeof fetch;
     expect((await remoteBehaviour("http://ml.test", { fetchImpl: f }).predict(input)).model_version).toBe("behaviour-v0-test");

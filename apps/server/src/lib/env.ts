@@ -10,6 +10,11 @@ const EnvSchema = z.object({
   LLM_TIMEOUT_MS: z.coerce.number().int().positive().default(45_000),
   JWT_SECRET: z.string().min(32).optional(),
   JWT_EXPIRES_IN: z.string().default("7d"),
+  TELEGRAM_BOT_TOKEN: z.string().min(20).optional(),
+  TELEGRAM_WEBHOOK_SECRET: z.string().regex(/^[A-Za-z0-9_-]{16,256}$/, "letters, digits, _ or -, 16-256 chars").optional(),
+  /** Public https URL of this server, for registering the Telegram webhook. Render sets RENDER_EXTERNAL_URL. */
+  PUBLIC_URL: z.string().url().optional(),
+  RENDER_EXTERNAL_URL: z.string().url().optional(),
   DAILY_MESSAGE_LIMIT: z.coerce.number().int().positive().default(100),
   HISTORY_TURNS: z.coerce.number().int().positive().max(50).default(20),
 });

@@ -5,6 +5,8 @@ import rateLimit from "express-rate-limit";
 import { healthRouter } from "./routes/health.js";
 import { conversationsRouter } from "./routes/conversations.js";
 import { authRouter } from "./routes/auth.js";
+import { telegramRouter } from "./routes/telegram.js";
+import type { TelegramBot } from "./telegram/bot.js";
 import { errorHandler, notFound } from "./lib/errors.js";
 import type { ChatService } from "./chat/service.js";
 import type { AuthService } from "./auth/service.js";
@@ -19,6 +21,8 @@ export interface AppDeps {
     /** Max signup/login attempts per IP per 15 minutes. */
     authAttemptsPer15Min?: number;
   };
+  /** Telegram webhook; omitted when no bot token is configured. */
+  telegram?: { bot: TelegramBot; secret: string };
 }
 
 export function createApp(deps: AppDeps) {
@@ -28,6 +32,8 @@ export function createApp(deps: AppDeps) {
   app.use(helmet());
   app.use(cors());
   app.use(express.json({ limit: "16kb" }));
+  // Before the per-IP limiter: all Telegram traffic arrives from Telegram's few IPs.
+  if (deps.telegram) app.use(telegramRouter(deps.telegram.bot, deps.telegram.secret));
   app.use(rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: "draft-7", legacyHeaders: false }));
 
   app.use(healthRouter(deps.checkDb));

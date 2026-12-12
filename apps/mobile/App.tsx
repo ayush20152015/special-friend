@@ -13,11 +13,14 @@ import {
 } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { MAX_MESSAGE_LENGTH, type ChatMessage } from "@sf/shared";
-import { api, ApiRequestError } from "./src/api";
+import { api, ApiRequestError, clearCredentials, loadCredentials, saveCredentials, type Credentials } from "./src/api";
+import { SignIn } from "./src/SignIn";
 
 type LoadState = { kind: "loading" } | { kind: "ready" } | { kind: "error"; message: string };
 
 export default function App() {
+  const [signedIn, setSignedIn] = useState(() => loadCredentials() !== null);
+  const [signInError, setSignInError] = useState<string | null>(null);
   const [load, setLoad] = useState<LoadState>({ kind: "loading" });
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [characterName, setCharacterName] = useState("Special Friend");
@@ -39,13 +42,33 @@ export default function App() {
       setReplyError(messages.at(-1)?.role === "user" ? "She hasn't replied to your last message." : null);
       setLoad({ kind: "ready" });
     } catch (e) {
+      if (e instanceof ApiRequestError && e.status === 401) {
+        clearCredentials();
+        setSignInError(e.code === "invalid_app_key" ? "That access code didn't work." : e.message);
+        setSignedIn(false);
+        return;
+      }
       setLoad({ kind: "error", message: e instanceof ApiRequestError ? e.message : "Something went wrong" });
     }
   }, []);
 
   useEffect(() => {
-    start();
-  }, [start]);
+    if (signedIn) start();
+  }, [signedIn, start]);
+
+  const signIn = (c: Credentials) => {
+    saveCredentials(c);
+    setSignInError(null);
+    setMessages([]);
+    setSignedIn(true);
+  };
+
+  const signOut = () => {
+    clearCredentials();
+    setConversationId(null);
+    setMessages([]);
+    setSignedIn(false);
+  };
 
   const send = async () => {
     const content = draft.trim();
@@ -91,14 +114,22 @@ export default function App() {
   const canRetry = replyError !== null && messages.at(-1)?.role === "user" && !messages.at(-1)!.id.startsWith("temp-");
 
   return (
+    <View style={styles.page}>
     <SafeAreaView style={styles.root}>
       <StatusBar style="dark" />
       <View style={styles.header}>
         <Text style={styles.title} accessibilityRole="header">{characterName}</Text>
         <Text style={styles.subtitle}>AI character · not a real person</Text>
+        {signedIn && (
+          <Pressable onPress={signOut} accessibilityRole="button" style={styles.signOut}>
+            <Text style={styles.signOutText}>Sign out</Text>
+          </Pressable>
+        )}
       </View>
 
-      {load.kind === "loading" ? (
+      {!signedIn ? (
+        <SignIn onSubmit={signIn} error={signInError} />
+      ) : load.kind === "loading" ? (
         <ActivityIndicator style={styles.flex} accessibilityLabel="Loading conversation" />
       ) : load.kind === "error" ? (
         <View style={styles.center}>
@@ -162,13 +193,18 @@ export default function App() {
         </KeyboardAvoidingView>
       )}
     </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: "#fff7f9" },
+  // Full-page background; on wide screens (web) the chat column is centered and capped at 720px.
+  page: { flex: 1, alignSelf: "stretch", backgroundColor: "#fff7f9", alignItems: "center" },
+  root: { flex: 1, width: "100%", maxWidth: 720, backgroundColor: "#fff7f9" },
   flex: { flex: 1 },
   center: { flexGrow: 1, alignItems: "center", justifyContent: "center", gap: 12, padding: 24 },
+  signOut: { position: "absolute", right: 16, top: 16 },
+  signOutText: { color: "#d6336c", fontWeight: "600" },
   header: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 8, borderBottomWidth: 1, borderColor: "#f1d7de" },
   title: { fontSize: 22, fontWeight: "700", color: "#3a1d2b" },
   subtitle: { fontSize: 13, color: "#7a5a68", marginTop: 2 },

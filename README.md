@@ -68,13 +68,18 @@ One-time setup:
    - `EXPO_PUBLIC_API_URL=https://<service>.onrender.com`
    - `EXPO_PUBLIC_APP_KEY=<the APP_ACCESS_KEY value from the service's Environment tab>`
 
+The Blueprint also creates **`special-friend-web`**, a free static site built from the Expo app
+(`npm run build:web -w @sf/mobile`). Open its `onrender.com` URL, type any name and the `APP_ACCESS_KEY` as the
+access code. The code is saved in that browser only and is never built into the site.
+To try the website locally: `npm run start -w @sf/mobile -- --web`.
+
 Migrations run automatically when the server starts (`prisma migrate deploy`).
 
 Free-plan limits:
 - The server sleeps after about 15 minutes idle, so the first message after that takes 30–60 seconds.
 - Free Postgres databases expire 30 days after creation. Upgrade or recreate it before then.
-- `APP_ACCESS_KEY` is a shared key that keeps out casual strangers. It is bundled into the app, so it is not
-  real security. Add real auth before a public launch.
+- `APP_ACCESS_KEY` is a shared code that keeps out casual strangers. Anyone you give it to can use the
+  site under any name, so it is not real security. Add real auth before a public launch.
 
 ## Commands
 

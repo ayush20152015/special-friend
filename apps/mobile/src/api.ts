@@ -10,11 +10,47 @@ import {
 } from "@sf/shared";
 
 export const API_URL = process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:4000";
-// Dev-only identity. Real auth replaces this later; it is the only place the app sets who the user is.
-const DEV_USER = process.env.EXPO_PUBLIC_DEV_USER ?? "dev-user";
-// Shared key for the deployed server. EXPO_PUBLIC_ values are bundled into the app, so this only
-// keeps out casual strangers; it is not real security.
-const APP_KEY = process.env.EXPO_PUBLIC_APP_KEY;
+/**
+ * Dev-only identity + shared access code. Real auth replaces this later; this is the only place
+ * the app decides who the user is.
+ * - Native dev builds can preset both via EXPO_PUBLIC_DEV_USER / EXPO_PUBLIC_APP_KEY.
+ * - The public website never bundles the code: the user types it on the sign-in screen and it is
+ *   kept in this browser's localStorage.
+ */
+export interface Credentials {
+  name: string;
+  accessCode?: string;
+}
+
+const STORAGE_KEY = "sf.credentials";
+const storage = typeof localStorage !== "undefined" ? localStorage : null;
+
+let creds: Credentials | null = process.env.EXPO_PUBLIC_DEV_USER
+  ? { name: process.env.EXPO_PUBLIC_DEV_USER, accessCode: process.env.EXPO_PUBLIC_APP_KEY }
+  : null;
+
+export const NAME_PATTERN = /^[a-zA-Z0-9_-]{3,40}$/;
+
+export function loadCredentials(): Credentials | null {
+  if (creds) return creds;
+  try {
+    const raw = storage?.getItem(STORAGE_KEY);
+    if (raw) creds = JSON.parse(raw) as Credentials;
+  } catch {
+    creds = null;
+  }
+  return creds;
+}
+
+export function saveCredentials(c: Credentials) {
+  creds = c;
+  storage?.setItem(STORAGE_KEY, JSON.stringify(c));
+}
+
+export function clearCredentials() {
+  creds = null;
+  storage?.removeItem(STORAGE_KEY);
+}
 
 export class ApiRequestError extends Error {
   constructor(public status: number, public code: string, message: string) {
@@ -31,8 +67,8 @@ async function call<T>(path: string, init: RequestInit = {}, timeoutMs = 45_000)
       ...init,
       headers: {
         "Content-Type": "application/json",
-        [DEV_USER_HEADER]: DEV_USER,
-        ...(APP_KEY ? { [APP_KEY_HEADER]: APP_KEY } : {}),
+        ...(creds ? { [DEV_USER_HEADER]: creds.name } : {}),
+        ...(creds?.accessCode ? { [APP_KEY_HEADER]: creds.accessCode } : {}),
         ...init.headers,
       },
       signal: controller.signal,

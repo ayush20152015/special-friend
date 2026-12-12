@@ -31,3 +31,32 @@ export const ApiError = z.object({
   error: z.object({ code: z.string(), message: z.string(), details: z.unknown().optional() }),
 });
 export type ApiError = z.infer<typeof ApiError>;
+
+export const Conversation = z.object({
+  id: z.string(),
+  characterName: z.string(),
+  createdAt: z.string(),
+});
+export type Conversation = z.infer<typeof Conversation>;
+
+/** POST /conversations — returns the user's conversation with the character (creates it if needed). */
+export const ConversationResponse = z.object({ conversation: Conversation });
+export type ConversationResponse = z.infer<typeof ConversationResponse>;
+
+/** GET /conversations/:id/messages */
+export const MessagesResponse = z.object({ messages: z.array(ChatMessage) });
+export type MessagesResponse = z.infer<typeof MessagesResponse>;
+
+/**
+ * POST /conversations/:id/messages
+ * The user message is always saved. If the AI reply fails, the server answers with an ApiError
+ * (502/503/504) and the client can call POST /conversations/:id/retry to get a reply.
+ */
+export const SendMessageResponse = z.object({ userMessage: ChatMessage, reply: ChatMessage });
+export type SendMessageResponse = z.infer<typeof SendMessageResponse>;
+
+export const RetryResponse = z.object({ reply: ChatMessage });
+export type RetryResponse = z.infer<typeof RetryResponse>;
+
+/** Dev-only auth header. Replace with real auth before any public release. */
+export const DEV_USER_HEADER = "x-dev-user";

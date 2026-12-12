@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -12,95 +12,155 @@ import {
   View,
 } from "react-native";
 import { StatusBar } from "expo-status-bar";
-import { MAX_MESSAGE_LENGTH, type ChatMessage, type HealthResponse } from "@sf/shared";
+import { MAX_MESSAGE_LENGTH, type ChatMessage } from "@sf/shared";
+import { api, ApiRequestError } from "./src/api";
 
-const API_URL = process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:4000";
-
-type Health = "checking" | "online" | "offline";
+type LoadState = { kind: "loading" } | { kind: "ready" } | { kind: "error"; message: string };
 
 export default function App() {
-  const [health, setHealth] = useState<Health>("checking");
+  const [load, setLoad] = useState<LoadState>({ kind: "loading" });
+  const [conversationId, setConversationId] = useState<string | null>(null);
+  const [characterName, setCharacterName] = useState("Special Friend");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState("");
+  const [typing, setTyping] = useState(false);
+  // Set when the user message was saved but the reply failed; offers a retry.
+  const [replyError, setReplyError] = useState<string | null>(null);
+  const listRef = useRef<FlatList<ChatMessage>>(null);
 
-  const checkHealth = useCallback(async () => {
-    setHealth("checking");
+  const start = useCallback(async () => {
+    setLoad({ kind: "loading" });
     try {
-      const res = await fetch(`${API_URL}/health`);
-      const body = (await res.json()) as HealthResponse;
-      setHealth(res.ok && body.status === "ok" ? "online" : "offline");
-    } catch {
-      setHealth("offline");
+      const { conversation } = await api.conversation();
+      const { messages } = await api.messages(conversation.id);
+      setConversationId(conversation.id);
+      setCharacterName(conversation.characterName);
+      setMessages(messages);
+      setReplyError(messages.at(-1)?.role === "user" ? "She hasn't replied to your last message." : null);
+      setLoad({ kind: "ready" });
+    } catch (e) {
+      setLoad({ kind: "error", message: e instanceof ApiRequestError ? e.message : "Something went wrong" });
     }
   }, []);
 
   useEffect(() => {
-    checkHealth();
-  }, [checkHealth]);
+    start();
+  }, [start]);
 
-  // M0: messages stay on the device. M1 sends them to the server and the LLM.
-  const send = () => {
+  const send = async () => {
     const content = draft.trim();
-    if (!content) return;
-    setMessages((m) => [
-      ...m,
-      { id: String(Date.now()), role: "user", content, createdAt: new Date().toISOString() },
-    ]);
+    if (!content || !conversationId || typing) return;
+    const tempId = `temp-${Date.now()}`;
+    setMessages((m) => [...m, { id: tempId, role: "user", content, createdAt: new Date().toISOString() }]);
     setDraft("");
+    setReplyError(null);
+    setTyping(true);
+    try {
+      const { userMessage, reply } = await api.send(conversationId, content);
+      setMessages((m) => [...m.filter((x) => x.id !== tempId), userMessage, reply]);
+    } catch (e) {
+      const err = e instanceof ApiRequestError ? e : null;
+      if (err && err.code.startsWith("llm_")) {
+        // The server saved the message; only the reply failed.
+        setReplyError(err.message);
+      } else {
+        // Message did not reach the server: take it back out and restore the draft.
+        setMessages((m) => m.filter((x) => x.id !== tempId));
+        setDraft(content);
+        setReplyError(err?.message ?? "Message not sent");
+      }
+    } finally {
+      setTyping(false);
+    }
   };
+
+  const retry = async () => {
+    if (!conversationId) return;
+    setReplyError(null);
+    setTyping(true);
+    try {
+      const { reply } = await api.retry(conversationId);
+      setMessages((m) => [...m, reply]);
+    } catch (e) {
+      setReplyError(e instanceof ApiRequestError ? e.message : "Still couldn't reply");
+    } finally {
+      setTyping(false);
+    }
+  };
+
+  const canRetry = replyError !== null && messages.at(-1)?.role === "user" && !messages.at(-1)!.id.startsWith("temp-");
 
   return (
     <SafeAreaView style={styles.root}>
       <StatusBar style="dark" />
       <View style={styles.header}>
-        <Text style={styles.title} accessibilityRole="header">Special Friend</Text>
-        <Text style={styles.subtitle}>An AI character — not a real person</Text>
-        <Pressable onPress={checkHealth} accessibilityLabel="Server status, tap to recheck">
-          <Text style={[styles.status, health === "offline" && styles.statusBad]}>
-            {health === "checking" ? "Connecting…" : health === "online" ? "● Server online" : "● Server offline — tap to retry"}
-          </Text>
-        </Pressable>
+        <Text style={styles.title} accessibilityRole="header">{characterName}</Text>
+        <Text style={styles.subtitle}>AI character · not a real person</Text>
       </View>
 
-      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-        {health === "checking" && messages.length === 0 ? (
-          <ActivityIndicator style={styles.flex} />
-        ) : (
+      {load.kind === "loading" ? (
+        <ActivityIndicator style={styles.flex} accessibilityLabel="Loading conversation" />
+      ) : load.kind === "error" ? (
+        <View style={styles.center}>
+          <Text style={styles.errorText}>{load.message}</Text>
+          <Pressable style={styles.button} onPress={start} accessibilityRole="button">
+            <Text style={styles.buttonText}>Try again</Text>
+          </Pressable>
+        </View>
+      ) : (
+        <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === "ios" ? "padding" : undefined}>
           <FlatList
+            ref={listRef}
             style={styles.flex}
-            contentContainerStyle={messages.length === 0 ? styles.emptyWrap : styles.list}
+            contentContainerStyle={messages.length === 0 ? styles.center : styles.list}
             data={messages}
             keyExtractor={(m) => m.id}
-            ListEmptyComponent={<Text style={styles.empty}>Say hi to start chatting 👋</Text>}
+            onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: true })}
+            ListEmptyComponent={<Text style={styles.empty}>Say hi to {characterName} 👋</Text>}
             renderItem={({ item }) => (
               <View style={[styles.bubble, item.role === "user" ? styles.mine : styles.theirs]}>
                 <Text style={item.role === "user" ? styles.mineText : styles.theirsText}>{item.content}</Text>
               </View>
             )}
+            ListFooterComponent={
+              <>
+                {typing && <Text style={styles.typing} accessibilityLiveRegion="polite">{characterName} is typing…</Text>}
+                {replyError && (
+                  <View style={styles.errorRow} accessibilityLiveRegion="polite">
+                    <Text style={styles.errorText}>{replyError}</Text>
+                    {canRetry && (
+                      <Pressable onPress={retry} accessibilityRole="button" accessibilityLabel="Retry reply">
+                        <Text style={styles.retry}>Retry</Text>
+                      </Pressable>
+                    )}
+                  </View>
+                )}
+              </>
+            }
           />
-        )}
 
-        <View style={styles.composer}>
-          <TextInput
-            style={styles.input}
-            value={draft}
-            onChangeText={setDraft}
-            placeholder="Message…"
-            maxLength={MAX_MESSAGE_LENGTH}
-            multiline
-            accessibilityLabel="Message input"
-          />
-          <Pressable
-            style={[styles.send, !draft.trim() && styles.sendDisabled]}
-            onPress={send}
-            disabled={!draft.trim()}
-            accessibilityRole="button"
-            accessibilityLabel="Send message"
-          >
-            <Text style={styles.sendText}>Send</Text>
-          </Pressable>
-        </View>
-      </KeyboardAvoidingView>
+          <View style={styles.composer}>
+            <TextInput
+              style={styles.input}
+              value={draft}
+              onChangeText={setDraft}
+              placeholder="Message…"
+              maxLength={MAX_MESSAGE_LENGTH}
+              multiline
+              accessibilityLabel="Message input"
+            />
+            <Pressable
+              style={[styles.button, (!draft.trim() || typing) && styles.disabled]}
+              onPress={send}
+              disabled={!draft.trim() || typing}
+              accessibilityRole="button"
+              accessibilityLabel="Send message"
+            >
+              <Text style={styles.buttonText}>Send</Text>
+            </Pressable>
+          </View>
+        </KeyboardAvoidingView>
+      )}
     </SafeAreaView>
   );
 }
@@ -108,22 +168,24 @@ export default function App() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: "#fff7f9" },
   flex: { flex: 1 },
+  center: { flexGrow: 1, alignItems: "center", justifyContent: "center", gap: 12, padding: 24 },
   header: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 8, borderBottomWidth: 1, borderColor: "#f1d7de" },
   title: { fontSize: 22, fontWeight: "700", color: "#3a1d2b" },
   subtitle: { fontSize: 13, color: "#7a5a68", marginTop: 2 },
-  status: { fontSize: 13, color: "#2e7d32", marginTop: 6 },
-  statusBad: { color: "#c62828" },
   list: { padding: 12, gap: 8 },
-  emptyWrap: { flexGrow: 1, alignItems: "center", justifyContent: "center" },
   empty: { fontSize: 16, color: "#7a5a68" },
   bubble: { maxWidth: "80%", paddingVertical: 8, paddingHorizontal: 12, borderRadius: 16 },
   mine: { alignSelf: "flex-end", backgroundColor: "#d6336c" },
   theirs: { alignSelf: "flex-start", backgroundColor: "#ffffff", borderWidth: 1, borderColor: "#f1d7de" },
   mineText: { color: "#fff", fontSize: 16 },
   theirsText: { color: "#3a1d2b", fontSize: 16 },
+  typing: { color: "#7a5a68", fontStyle: "italic", marginTop: 4 },
+  errorRow: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 6 },
+  errorText: { color: "#c62828", fontSize: 14, textAlign: "center" },
+  retry: { color: "#d6336c", fontWeight: "700", fontSize: 14 },
   composer: { flexDirection: "row", alignItems: "flex-end", padding: 8, gap: 8, borderTopWidth: 1, borderColor: "#f1d7de" },
   input: { flex: 1, minHeight: 44, maxHeight: 120, backgroundColor: "#fff", borderRadius: 22, paddingHorizontal: 14, paddingVertical: 10, fontSize: 16, borderWidth: 1, borderColor: "#f1d7de" },
-  send: { height: 44, paddingHorizontal: 18, borderRadius: 22, backgroundColor: "#d6336c", justifyContent: "center" },
-  sendDisabled: { opacity: 0.4 },
-  sendText: { color: "#fff", fontWeight: "600", fontSize: 16 },
+  button: { height: 44, paddingHorizontal: 18, borderRadius: 22, backgroundColor: "#d6336c", justifyContent: "center" },
+  disabled: { opacity: 0.4 },
+  buttonText: { color: "#fff", fontWeight: "600", fontSize: 16 },
 });

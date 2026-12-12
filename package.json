@@ -1,0 +1,14 @@
+{
+  "name": "special-friend",
+  "private": true,
+  "workspaces": ["packages/*", "apps/*"],
+  "scripts": {
+    "db:up": "docker compose up -d db",
+    "db:down": "docker compose down",
+    "dev:server": "npm run dev -w @sf/server",
+    "dev:mobile": "npm run start -w @sf/mobile",
+    "migrate": "npm run migrate -w @sf/server",
+    "test": "npm run test -w @sf/server",
+    "typecheck": "npm run typecheck --workspaces --if-present"
+  }
+}

@@ -1,0 +1,13 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: sf
+      POSTGRES_PASSWORD: sf_dev_password
+      POSTGRES_DB: special_friend
+    ports:
+      - "5432:5432"
+    volumes:
+      - sf_pgdata:/var/lib/postgresql/data
+volumes:
+  sf_pgdata:

@@ -1,0 +1,204 @@
+// Initial schema from the product brief (section 9). Evolve via migrations only.
+// Three memory domains are kept in separate tables on purpose:
+//   character memory   -> Character, CharacterLore, LoreReveal
+//   user memory        -> UserMemory
+//   relationship memory-> RelationshipState, RelationshipEvent
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum MessageRole {
+  user
+  assistant
+  system
+}
+
+enum ConsentStatus {
+  pending
+  confirmed
+  rejected
+}
+
+enum LoreSensitivity {
+  light
+  personal
+  heavy
+}
+
+enum ScheduledMessageType {
+  good_morning
+  good_night
+  check_in
+}
+
+enum ScheduledMessageStatus {
+  pending
+  sent
+  failed
+  skipped
+}
+
+model User {
+  id                      String   @id @default(uuid())
+  displayName             String   @map("display_name")
+  timezone                String   @default("Asia/Kolkata")
+  notificationPreferences Json     @default("{}") @map("notification_preferences")
+  quietHours              Json     @default("{}") @map("quiet_hours")
+  createdAt               DateTime @default(now()) @map("created_at")
+
+  conversations      Conversation[]
+  memories           UserMemory[]
+  loreReveals        LoreReveal[]
+  relationshipStates RelationshipState[]
+  relationshipEvents RelationshipEvent[]
+  scheduledMessages  ScheduledMessage[]
+
+  @@map("users")
+}
+
+model Character {
+  id                 String   @id @default(uuid())
+  name               String
+  description        String
+  personalityConfig  Json     @default("{}") @map("personality_config")
+  canonicalBackstory Json     @default("{}") @map("canonical_backstory")
+  interests          String[]
+  createdAt          DateTime @default(now()) @map("created_at")
+
+  conversations      Conversation[]
+  lore               CharacterLore[]
+  loreReveals        LoreReveal[]
+  relationshipStates RelationshipState[]
+  relationshipEvents RelationshipEvent[]
+
+  @@map("characters")
+}
+
+model Conversation {
+  id          String   @id @default(uuid())
+  userId      String   @map("user_id")
+  characterId String   @map("character_id")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  character Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
+  messages  Message[]
+
+  @@index([userId, characterId])
+  @@map("conversations")
+}
+
+model Message {
+  id             String      @id @default(uuid())
+  conversationId String      @map("conversation_id")
+  role           MessageRole
+  content        String
+  providerModel  String?     @map("provider_model")
+  createdAt      DateTime    @default(now()) @map("created_at")
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+  @@map("messages")
+}
+
+model UserMemory {
+  id            String        @id @default(uuid())
+  userId        String        @map("user_id")
+  memoryText    String        @map("memory_text")
+  category      String
+  importance    Int           @default(1)
+  consentStatus ConsentStatus @default(pending) @map("consent_status")
+  createdAt     DateTime      @default(now()) @map("created_at")
+  updatedAt     DateTime      @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("user_memories")
+}
+
+model CharacterLore {
+  id           String          @id @default(uuid())
+  characterId  String          @map("character_id")
+  loreText     String          @map("lore_text")
+  topicTags    String[]        @map("topic_tags")
+  sensitivity  LoreSensitivity @default(light)
+  minimumStage Int             @default(1) @map("minimum_stage")
+  active       Boolean         @default(true)
+
+  character Character    @relation(fields: [characterId], references: [id], onDelete: Cascade)
+  reveals   LoreReveal[]
+
+  @@index([characterId, minimumStage])
+  @@map("character_lore")
+}
+
+model LoreReveal {
+  id             String   @id @default(uuid())
+  userId         String   @map("user_id")
+  characterId    String   @map("character_id")
+  loreId         String   @map("lore_id")
+  revealedAt     DateTime @default(now()) @map("revealed_at")
+  contextSummary String?  @map("context_summary")
+
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  character Character     @relation(fields: [characterId], references: [id], onDelete: Cascade)
+  lore      CharacterLore @relation(fields: [loreId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, loreId])
+  @@map("lore_reveals")
+}
+
+model RelationshipState {
+  userId         String   @map("user_id")
+  characterId    String   @map("character_id")
+  stage          Int      @default(1)
+  trustSignal    Float    @default(0) @map("trust_signal")
+  intimacySignal Float    @default(0) @map("intimacy_signal")
+  paused         Boolean  @default(false)
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  character Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
+
+  @@id([userId, characterId])
+  @@map("relationship_states")
+}
+
+model RelationshipEvent {
+  id           String   @id @default(uuid())
+  userId       String   @map("user_id")
+  characterId  String   @map("character_id")
+  eventType    String   @map("event_type")
+  eventSummary String   @map("event_summary")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  character Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
+
+  @@index([userId, characterId, createdAt])
+  @@map("relationship_events")
+}
+
+model ScheduledMessage {
+  id             String                 @id @default(uuid())
+  userId         String                 @map("user_id")
+  type           ScheduledMessageType
+  scheduledAt    DateTime               @map("scheduled_at")
+  timezone       String
+  status         ScheduledMessageStatus @default(pending)
+  idempotencyKey String                 @unique @map("idempotency_key")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([status, scheduledAt])
+  @@map("scheduled_messages")
+}

@@ -56,6 +56,10 @@ describe("validateBody", () => {
 });
 
 describe("loadEnv", () => {
+  it("requires APP_ACCESS_KEY in production", () => {
+    expect(() => loadEnv({ DATABASE_URL: "postgresql://x@y/z", NODE_ENV: "production" })).toThrow(/APP_ACCESS_KEY/);
+  });
+
   it("rejects a missing DATABASE_URL without leaking values", () => {
     expect(() => loadEnv({ PORT: "4000" })).toThrow(/DATABASE_URL/);
   });

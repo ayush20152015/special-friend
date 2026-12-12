@@ -54,6 +54,28 @@ Real auth replaces this later (see `apps/server/src/lib/auth.ts`).
 | `POST /conversations/:id/messages` `{content}` | Send; returns `{userMessage, reply}`. If the AI fails: 502/503/504, user message kept |
 | `POST /conversations/:id/retry` | Ask for a reply to the last unanswered message |
 
+## Deploying to Render
+
+`render.yaml` is a Render Blueprint: a free web service for the API plus a free Postgres database,
+in the Singapore region. **Every commit merged to `main` deploys automatically.**
+
+One-time setup:
+
+1. In the Render dashboard choose **New → Blueprint**, connect GitHub, and pick this repo (branch `main`).
+2. When asked, paste your `GEMINI_API_KEY`. Render generates `APP_ACCESS_KEY` for you.
+3. Wait for the first deploy, then open `https://<service>.onrender.com/health`. It should say `"db":"ok"`.
+4. To point the app at it, put these in `.env` and restart Expo:
+   - `EXPO_PUBLIC_API_URL=https://<service>.onrender.com`
+   - `EXPO_PUBLIC_APP_KEY=<the APP_ACCESS_KEY value from the service's Environment tab>`
+
+Migrations run automatically when the server starts (`prisma migrate deploy`).
+
+Free-plan limits:
+- The server sleeps after about 15 minutes idle, so the first message after that takes 30–60 seconds.
+- Free Postgres databases expire 30 days after creation. Upgrade or recreate it before then.
+- `APP_ACCESS_KEY` is a shared key that keeps out casual strangers. It is bundled into the app, so it is not
+  real security. Add real auth before a public launch.
+
 ## Commands
 
 | Command | What it does |

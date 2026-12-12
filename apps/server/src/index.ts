@@ -13,7 +13,7 @@ const app = createApp({
   checkDb,
   chat: {
     service: chatService({ prisma, llm, historyTurns: env.HISTORY_TURNS }),
-    auth: devAuth(prisma, { enabled: env.NODE_ENV !== "production" }),
+    auth: devAuth(prisma, { enabled: true, accessKey: env.APP_ACCESS_KEY }),
   },
 });
 

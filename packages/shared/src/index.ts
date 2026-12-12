@@ -60,3 +60,6 @@ export type RetryResponse = z.infer<typeof RetryResponse>;
 
 /** Dev-only auth header. Replace with real auth before any public release. */
 export const DEV_USER_HEADER = "x-dev-user";
+
+/** Shared access key header required by deployed servers (see server auth.ts). */
+export const APP_KEY_HEADER = "x-app-key";

@@ -97,6 +97,30 @@ describe("chat persistence", () => {
   });
 });
 
+describe("app access key", () => {
+  const keyed = createApp({
+    checkDb: async () => true,
+    chat: {
+      service: chatService({ prisma, llm, historyTurns: 20, retryBackoffMs: 0 }),
+      auth: devAuth(prisma, { enabled: true, accessKey: "k".repeat(32) }),
+    },
+  });
+
+  it("rejects requests without the right key", async () => {
+    expect((await request(keyed).post("/conversations").set("x-dev-user", "alice")).status).toBe(401);
+    expect((await request(keyed).post("/conversations").set("x-dev-user", "alice").set("x-app-key", "wrong")).status).toBe(401);
+  });
+
+  it("accepts the right key", async () => {
+    const res = await request(keyed).post("/conversations").set("x-dev-user", "alice").set("x-app-key", "k".repeat(32));
+    expect(res.status).toBe(200);
+  });
+
+  it("leaves /health open for the platform's health check", async () => {
+    expect((await request(keyed).get("/health")).status).toBe(200);
+  });
+});
+
 describe("provider failures", () => {
   it("keeps the user message on timeout and returns 504", async () => {
     const id = await convo();

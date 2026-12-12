@@ -1,4 +1,5 @@
 import {
+  APP_KEY_HEADER,
   DEV_USER_HEADER,
   type ApiError,
   type ConversationResponse,
@@ -11,6 +12,9 @@ import {
 export const API_URL = process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:4000";
 // Dev-only identity. Real auth replaces this later; it is the only place the app sets who the user is.
 const DEV_USER = process.env.EXPO_PUBLIC_DEV_USER ?? "dev-user";
+// Shared key for the deployed server. EXPO_PUBLIC_ values are bundled into the app, so this only
+// keeps out casual strangers; it is not real security.
+const APP_KEY = process.env.EXPO_PUBLIC_APP_KEY;
 
 export class ApiRequestError extends Error {
   constructor(public status: number, public code: string, message: string) {
@@ -25,7 +29,12 @@ async function call<T>(path: string, init: RequestInit = {}, timeoutMs = 45_000)
   try {
     res = await fetch(`${API_URL}${path}`, {
       ...init,
-      headers: { "Content-Type": "application/json", [DEV_USER_HEADER]: DEV_USER, ...init.headers },
+      headers: {
+        "Content-Type": "application/json",
+        [DEV_USER_HEADER]: DEV_USER,
+        ...(APP_KEY ? { [APP_KEY_HEADER]: APP_KEY } : {}),
+        ...init.headers,
+      },
       signal: controller.signal,
     });
   } catch (e) {

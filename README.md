@@ -28,7 +28,9 @@ packages/shared  API contracts (zod schemas + types) used by both
 - [x] v2 brief, Phase 4: Behaviour Controller in chat (rules by default, optional ML service), safety policy,
   user-confirmed reply-style profile with versioning, change log and feedback; `/style` on Telegram and
   "Reply style" on the website. See [docs/reports/phase-4.md](docs/reports/phase-4.md)
-- [ ] v2 brief, Phases 5–6: nightly personalization, hardening.
+- [x] v2 brief, Phase 5: nightly personalization job at 00:00 IST (idempotent per date, locked, incremental
+  watermark, retries, run reports without content). See [docs/reports/phase-5.md](docs/reports/phase-5.md)
+- [ ] v2 brief, Phase 6: hardening.
   See [docs/implementation-plan.md](docs/implementation-plan.md)
 
 ## Setup

@@ -229,11 +229,11 @@ export function candidateService(prisma: PrismaClient, memories: UserMemoryServi
      * Extracts and queues candidates from the user's messages since `since`. No-op without consent.
      * The nightly personalization job (Phase 5) calls this with its watermark.
      */
-    async extractForUser(userId: string, llm: LlmProvider, opts: { since?: Date; limit?: number } = {}): Promise<ProposeResult & { consent: boolean }> {
+    async extractForUser(userId: string, llm: LlmProvider, opts: { since?: Date; until?: Date; limit?: number } = {}): Promise<ProposeResult & { consent: boolean }> {
       const user = await prisma.user.findUnique({ where: { id: userId } });
       if (!user?.personalizationEnabled) return { consent: false, created: 0, skipped: {} };
       const messages = await prisma.message.findMany({
-        where: { role: "user", conversation: { userId }, ...(opts.since ? { createdAt: { gt: opts.since } } : {}) },
+        where: { role: "user", conversation: { userId }, ...(opts.since || opts.until ? { createdAt: { ...(opts.since ? { gt: opts.since } : {}), ...(opts.until ? { lte: opts.until } : {}) } } : {}) },
         orderBy: { createdAt: "asc" },
         take: opts.limit ?? 100,
         select: { id: true, content: true },

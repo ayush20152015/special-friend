@@ -24,6 +24,7 @@ import { TELEGRAM_WEBHOOK_PATH } from "./routes/telegram.js";
 import { telegramWatchdog } from "./telegram/watchdog.js";
 import { startKeepAwake } from "./lib/keepAwake.js";
 import { createBehaviourController } from "./behaviour/controller.js";
+import { personalizationJob } from "./personalization/job.js";
 
 const env = loadEnv();
 const llm = createProvider(env);
@@ -64,7 +65,12 @@ const watchdog =
 
 const tgBot = tg ? telegramBot({ prisma, chat, prefs, api: tg.client }) : null;
 
+const personalization = env.PERSONALIZATION_JOB_SECRET
+  ? { job: personalizationJob({ prisma, llm, candidates: chat.candidates, cache, embedder }), secret: env.PERSONALIZATION_JOB_SECRET }
+  : undefined;
+
 const app = createApp({
+  personalization,
   checkDb,
   telegramStatus: watchdog ? () => ({ ...watchdog.status(), ...tgBot!.stats() }) : undefined,
   cacheStatus: cache.status,
@@ -81,7 +87,7 @@ if (embedder) {
 }
 
 const server = app.listen(env.PORT, () => {
-  console.log(`[server] listening on http://localhost:${env.PORT} (llm=${llm.name}, telegram=${tg ? "on" : "off"}, cache=${env.REDIS_URL ? "redis" : "off"}, embeddings=${embedder?.model ?? "off"}, behaviour=${behaviour.name}, keep-awake=${stopKeepAwake ? `${keepAwakeMs / 60000}min` : "off"})`);
+  console.log(`[server] listening on http://localhost:${env.PORT} (llm=${llm.name}, telegram=${tg ? "on" : "off"}, cache=${env.REDIS_URL ? "redis" : "off"}, embeddings=${embedder?.model ?? "off"}, behaviour=${behaviour.name}, nightly=${personalization ? "on" : "off"}, keep-awake=${stopKeepAwake ? `${keepAwakeMs / 60000}min` : "off"})`);
 });
 
 let stopScheduler: (() => void) | null = null;

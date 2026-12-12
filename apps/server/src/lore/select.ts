@@ -20,6 +20,8 @@ export interface LoreSelectionInput {
   turnsSinceLore: number;
   hoursSinceLore: number | null;
   rng: () => number;
+  /** Lore ids judged semantically relevant by vector search (similarity above the lore threshold). */
+  semanticMatches?: Map<string, number>;
 }
 
 export interface LoreSelection {
@@ -35,12 +37,11 @@ export const RELEVANT_COOLDOWN_TURNS = 2;
 export const RANDOM_COOLDOWN_TURNS = 6;
 export const RANDOM_COOLDOWN_HOURS = 3;
 
-function overlap(item: LoreItem, words: Set<string>) {
-  return item.tags.reduce((n, tag) => n + (words.has(tag) ? 1 : 0), 0);
-}
-
 export function selectLore(input: LoreSelectionInput): LoreSelection {
   const words = tokenize(input.message);
+  // Relevance = matching topic tags, plus semantic similarity when available.
+  const overlap = (item: LoreItem, w: Set<string>) =>
+    item.tags.reduce((n, tag) => n + (w.has(tag) ? 1 : 0), 0) + (input.semanticMatches?.get(item.id) ?? 0);
   const recall = input.lore
     .filter((l) => input.revealedIds.has(l.id) && overlap(l, words) > 0)
     .sort((a, b) => overlap(b, words) - overlap(a, words))

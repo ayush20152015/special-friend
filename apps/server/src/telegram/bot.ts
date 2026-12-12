@@ -33,6 +33,8 @@ export const BOT_COMMANDS = [
   { command: "memories", description: "What she remembers about you" },
   { command: "remember", description: "Save a fact, e.g. /remember my exam is on Friday" },
   { command: "forget", description: "Delete a memory: /forget 2 or /forget all" },
+  { command: "suggestions", description: "Things she thinks she learned; keep or discard" },
+  { command: "personalization", description: "Let her suggest memories from chats: on or off" },
   { command: "relationship", description: "Where things stand between you" },
   { command: "slow_down", description: "Take things one step slower" },
   { command: "reset_relationship", description: "Start over from getting to know each other" },
@@ -67,6 +69,7 @@ function describeSettings(p: Preferences): string {
     `Quiet hours: ${p.quietHours ? `${p.quietHours.start}–${p.quietHours.end}` : "off"}`,
     `Timezone: ${p.timezone}`,
     `Max per day: ${n.maxPerDay}`,
+    `Memory suggestions from chats: ${p.personalization ? "on" : "off"} (/personalization)`,
     ``,
     `She never sends more than 2 messages in a row without hearing from you.`,
     `Change: /morning 08:30 · /night off · /quiet 23:30-07:30 · /timezone Asia/Kolkata · /checkins off · /pause`,
@@ -171,7 +174,7 @@ export function telegramBot(deps: { prisma: PrismaClient; chat: ChatService; pre
         if (!arg) return "Tell me what to remember, e.g. /remember my sister's birthday is 3 March";
         if (arg.length > MEMORY_MAX_LENGTH) return `That's a bit long; keep it under ${MEMORY_MAX_LENGTH} characters.`;
         try {
-          await chat.memories.add(user.id, arg);
+          await chat.memories.add(user.id, arg, "telegram_command");
           return "Yaad rakh liya ✅ (see /memories)";
         } catch (err) {
           if (err instanceof HttpError) return err.message;
@@ -188,6 +191,40 @@ export function telegramBot(deps: { prisma: PrismaClient; chat: ChatService; pre
         if (!Number.isInteger(idx) || idx < 1 || idx > list.length) return `Send the number from /memories, e.g. /forget 1, or /forget all.`;
         await chat.memories.remove(user.id, list[idx - 1]!.id);
         return `Forgot: "${list[idx - 1]!.text}"`;
+      }
+      case "/personalization": {
+        if (!/^(on|off)$/i.test(arg)) {
+          return (
+            "When on, I occasionally suggest things to remember from our chats (like your favourite food). " +
+            "Nothing is saved unless you keep it, and passing moods or sensitive details are never suggested. " +
+            "Use /personalization on or /personalization off."
+          );
+        }
+        const on = /^on$/i.test(arg);
+        await prefs.update(user.id, { personalization: on });
+        return on ? "On. I'll suggest things to remember; you decide with /suggestions." : "Off. I'll only remember what you ask me to.";
+      }
+      case "/suggestions": {
+        const list = await chat.candidates.list(user.id);
+        if (!list.length) return "No suggestions right now. (Turn them on with /personalization on.)";
+        return (
+          `💡 Things I think I learned. Keep or discard:\n` +
+          list.map((c, i) => `${i + 1}. ${c.text}${c.replacesMemoryText ? ` (replaces "${c.replacesMemoryText}")` : ""}`).join("\n") +
+          `\n\nKeep: /keep 1 · Discard: /discard 1`
+        );
+      }
+      case "/keep":
+      case "/discard": {
+        const list = await chat.candidates.list(user.id);
+        const idx = Number(arg);
+        if (!Number.isInteger(idx) || idx < 1 || idx > list.length) return `Send the number from /suggestions, e.g. ${cmd} 1.`;
+        const c = list[idx - 1]!;
+        if (cmd === "/keep") {
+          await chat.candidates.confirm(user.id, c.id);
+          return `Saved ✅ "${c.text}" (see /memories)`;
+        }
+        await chat.candidates.reject(user.id, c.id);
+        return `Discarded. I won't suggest "${c.text}" again.`;
       }
       case "/relationship": {
         const info = await chat.relationship.info(user.id);

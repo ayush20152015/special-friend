@@ -30,8 +30,21 @@ export function meRouter(chat: ChatService, prefs: PreferencesService) {
     await chat.memories.remove(uid(res), req.params.id!);
     res.status(204).end();
   }));
+  r.get("/memories/:id/revisions", wrap(async (req, res) => {
+    res.json({ revisions: await chat.memories.revisions(uid(res), req.params.id!) });
+  }));
   r.delete("/memories", wrap(async (_req, res) => {
     await chat.memories.clear(uid(res));
+    res.status(204).end();
+  }));
+
+  // Suggested memories (only for users who turned personalization on); never used until confirmed.
+  r.get("/memory-candidates", wrap(async (_req, res) => res.json({ candidates: await chat.candidates.list(uid(res)) })));
+  r.post("/memory-candidates/:id/confirm", wrap(async (req, res) => {
+    res.json({ memory: await chat.candidates.confirm(uid(res), req.params.id!) });
+  }));
+  r.post("/memory-candidates/:id/reject", wrap(async (req, res) => {
+    await chat.candidates.reject(uid(res), req.params.id!);
     res.status(204).end();
   }));
 

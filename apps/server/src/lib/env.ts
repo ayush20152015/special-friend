@@ -16,6 +16,11 @@ const EnvSchema = z.object({
   PUBLIC_URL: z.string().url().optional(),
   RENDER_EXTERNAL_URL: z.string().url().optional(),
   SCHEDULER_INTERVAL_MS: z.coerce.number().int().min(10_000).default(60_000),
+  /** Semantic retrieval. Defaults to gemini when LLM_PROVIDER=gemini, else the offline mock. */
+  EMBEDDING_PROVIDER: z.enum(["gemini", "mock", "off"]).optional(),
+  EMBEDDING_MODEL: z.string().default("gemini-embedding-001"),
+  MEMORY_MIN_SIMILARITY: z.coerce.number().min(0).max(1).optional(),
+  LORE_MIN_SIMILARITY: z.coerce.number().min(0).max(1).optional(),
   /** Optional Redis/Key Value cache. Without it everything reads Postgres. */
   REDIS_URL: z.string().regex(/^rediss?:\/\//, "redis:// or rediss:// URL").optional(),
   REDIS_KEY_PREFIX: z.string().max(32).default("sf:"),

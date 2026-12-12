@@ -123,6 +123,29 @@ describe("telegram bot", () => {
     expect(tg.sent.at(-1)!.text).toMatch(/Fresh start/);
   });
 
+  it("/personalization, /suggestions, /keep and /discard manage suggested memories", async () => {
+    await bot.handleUpdate(msg("/settings"));
+    expect(tg.sent.at(-1)!.text).toMatch(/Memory suggestions from chats: off/);
+    await bot.handleUpdate(msg("/personalization on"));
+    await bot.handleUpdate(msg("/suggestions"));
+    expect(tg.sent.at(-1)!.text).toMatch(/No suggestions right now/);
+    const user = await prisma.user.findUniqueOrThrow({ where: { telegramId: "111" } });
+    for (const t of ["Loves mango lassi", "Has a dog named Bruno"]) {
+      await prisma.userMemoryCandidate.create({
+        data: { userId: user.id, candidateText: t, normalizedText: t.toLowerCase(), category: "fact", confidence: 0.9, source: "test", expiresAt: new Date(Date.now() + 86_400_000) },
+      });
+    }
+    await bot.handleUpdate(msg("/suggestions"));
+    expect(tg.sent.at(-1)!.text).toMatch(/1\. Loves mango lassi\n2\. Has a dog named Bruno/);
+    await bot.handleUpdate(msg("/keep 1"));
+    expect(tg.sent.at(-1)!.text).toMatch(/Saved/);
+    await bot.handleUpdate(msg("/discard 1"));
+    expect(tg.sent.at(-1)!.text).toMatch(/won't suggest/);
+    await bot.handleUpdate(msg("/memories"));
+    expect(tg.sent.at(-1)!.text).toMatch(/Loves mango lassi/);
+    expect(tg.sent.at(-1)!.text).not.toMatch(/Bruno/);
+  });
+
   it("unknown commands get a hint", async () => {
     await bot.handleUpdate(msg("/dance"));
     expect(tg.sent.at(-1)!.text).toMatch(/\/help/);

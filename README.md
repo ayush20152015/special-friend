@@ -20,7 +20,9 @@ packages/shared  API contracts (zod schemas + types) used by both
 - [x] M3 — relationship stages, mood policy, hybrid lore reveals
 - [x] M4 — good morning / good night / check-ins on Telegram, with timezone, quiet hours, caps and opt-out
 - [x] v2 brief, Phase 1: Redis cache for recent messages and settings, with Postgres fallback
-- [ ] v2 brief, Phases 2–6: pgvector RAG, ML Behaviour Controller, nightly personalization, hardening.
+- [x] v2 brief, Phase 2: pgvector retrieval for memories and lore, memory provenance and correction history,
+  suggested memories with explicit confirmation and opt-in consent
+- [ ] v2 brief, Phases 3–6: ML Behaviour Controller, integration, nightly personalization, hardening.
   See [docs/implementation-plan.md](docs/implementation-plan.md)
 
 ## Setup
@@ -64,6 +66,9 @@ on every `/conversations` request. Each user can send `DAILY_MESSAGE_LIMIT` mess
 | `POST /conversations/:id/messages` `{content}` | Send; returns `{userMessage, reply}`. If the AI fails: 502/503/504, user message kept |
 | `POST /conversations/:id/retry` | Ask for a reply to the last unanswered message |
 | `DELETE /auth/me` | Delete the account and everything linked to it |
+| `GET /me/memories/:id/revisions` | Correction history of a memory |
+| `GET /me/memory-candidates` | Suggested memories awaiting a decision |
+| `POST /me/memory-candidates/:id/confirm` \| `reject` | Keep or discard a suggestion |
 | `GET` / `PUT /me/preferences` | Timezone, greeting times, check-ins, quiet hours, daily cap |
 | `GET` / `POST /me/memories` `{text}` | List / add things she remembers about you |
 | `PATCH` / `DELETE /me/memories/:id`, `DELETE /me/memories` | Correct, delete one, delete all |
@@ -80,9 +85,17 @@ Every reply is built from separate sources (`apps/server/src/chat/context.ts`):
   few hours, never heavy content). Heavy memories only come up when the user raises a related topic, at
   stage 3+. Reveals are recorded so she doesn't repeat herself and stays consistent. She never invents
   biography that isn't in the canon.
-- **User memory** (`src/memory/userMemory.ts`): only facts the user explicitly asks her to remember
-  ("remember that…", "yaad rakhna ki…", `/remember`, or the website's Settings). Never inferred. Passwords,
-  OTPs, PINs, ID and card numbers are refused. Users can review, correct and delete them.
+- **User memory** (`src/memory/userMemory.ts`): facts the user explicitly asks her to remember
+  ("remember that…", "yaad rakhna ki…", `/remember`, or the website's Settings), or suggestions they keep.
+  Passwords, OTPs, PINs, ID and card numbers are refused. Each memory records its source, confidence and
+  when it was last confirmed. Corrections win immediately and keep a revision history; deleting a memory
+  deletes its history too. For each message only a few relevant memories are retrieved (keyword match plus
+  pgvector similarity, `src/embeddings/`), with provenance, as quoted data the model must not obey.
+- **Suggested memories** (`src/memory/candidates.ts`): for users who turn personalization on
+  (`/personalization on` or Settings, off by default), the app can suggest facts from conversations. They
+  are never used until the user keeps them (`/suggestions`, `/keep 1`, `/discard 1`, or Settings), expire
+  after 14 days, and passing moods or sensitive details (health, religion, money, contact details) are
+  filtered out. A suggestion that conflicts with an existing memory is shown as "replaces …".
 - **Relationship memory** (`src/memory/relationshipMemory.ts`): milestones (stage changes, pauses,
   resets, each with a reason) and a short summary of every ~30 messages, so older context survives.
 - **Relationship stage** (`src/relationship/`): 4 stages (getting to know each other → growing closer →
@@ -158,7 +171,7 @@ Setup:
    `[telegram] webhook registered` in the logs. Then open your bot in Telegram and press **Start**.
 
 Commands: `/start`, `/help`, the greeting settings above, `/memories`, `/remember <text>`,
-`/forget <n>|all`, `/relationship`, `/slow_down`, `/pause_progress`, `/resume_progress`,
+`/forget <n>|all`, `/personalization on|off`, `/suggestions`, `/keep <n>`, `/discard <n>`, `/relationship`, `/slow_down`, `/pause_progress`, `/resume_progress`,
 `/reset_relationship`, and `/delete`, which erases the user's account and all their data.
 Only private chats are answered. Text only for now.
 
@@ -166,7 +179,7 @@ Only private chats are answered. Text only for now.
 
 | Command | What it does |
 |---|---|
-| `npm test` | Server unit and integration tests (needs `npm run db:up`; uses a separate `test` schema and Redis DB 15) |
+| `npm test` | Server unit and integration tests (needs `npm run db:up`; uses a separate `special_friend_test` database and Redis DB 15) |
 | `npm run typecheck` | TypeScript across all workspaces |
 | `npm run eval -w @sf/server` | Behaviour evals against the real LLM (needs `LLM_PROVIDER=gemini` and a key in `.env`; add a filter like `-- safety`) |
 | `npm run migrate` | Create/apply dev migrations |

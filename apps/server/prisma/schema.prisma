@@ -59,10 +59,14 @@ model User {
   timezone                String   @default("Asia/Kolkata")
   notificationPreferences Json     @default("{}") @map("notification_preferences")
   quietHours              Json     @default("{}") @map("quiet_hours")
+  /// Consent to learn from conversations (memory suggestions, later profile updates). Off by default.
+  personalizationEnabled  Boolean  @default(false) @map("personalization_enabled")
   createdAt               DateTime @default(now()) @map("created_at")
 
   conversations      Conversation[]
   memories           UserMemory[]
+  memoryRevisions    UserMemoryRevision[]
+  memoryCandidates   UserMemoryCandidate[]
   loreReveals        LoreReveal[]
   relationshipStates RelationshipState[]
   relationshipEvents RelationshipEvent[]
@@ -105,14 +109,14 @@ model Conversation {
 }
 
 model Message {
-  id             String      @id @default(uuid())
-  conversationId String      @map("conversation_id")
+  id             String        @id @default(uuid())
+  conversationId String        @map("conversation_id")
   role           MessageRole
   content        String
   /// chat = normal turn; proactive = good morning / good night / check-in sent by the app.
   source         MessageSource @default(chat)
-  providerModel  String?     @map("provider_model")
-  createdAt      DateTime    @default(now()) @map("created_at")
+  providerModel  String?       @map("provider_model")
+  createdAt      DateTime      @default(now()) @map("created_at")
 
   conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
 
@@ -121,29 +125,94 @@ model Message {
 }
 
 model UserMemory {
-  id            String        @id @default(uuid())
-  userId        String        @map("user_id")
-  memoryText    String        @map("memory_text")
-  category      String
-  importance    Int           @default(1)
-  consentStatus ConsentStatus @default(pending) @map("consent_status")
-  createdAt     DateTime      @default(now()) @map("created_at")
-  updatedAt     DateTime      @updatedAt @map("updated_at")
+  id              String                      @id @default(uuid())
+  userId          String                      @map("user_id")
+  memoryText      String                      @map("memory_text")
+  category        String
+  importance      Int                         @default(1)
+  consentStatus   ConsentStatus               @default(pending) @map("consent_status")
+  /// Provenance: chat | telegram_command | web | suggestion
+  source          String                      @default("chat")
+  /// 1.0 for facts the user stated or confirmed themselves.
+  confidence      Float                       @default(1)
+  /// Bumped on every correction; older text lives in user_memory_revisions.
+  version         Int                         @default(1)
+  lastConfirmedAt DateTime?                   @map("last_confirmed_at")
+  /// Semantic search vector (pgvector). Compared only with vectors from the same embedding_model.
+  embedding       Unsupported("vector(768)")?
+  embeddingModel  String?                     @map("embedding_model")
+  createdAt       DateTime                    @default(now()) @map("created_at")
+  updatedAt       DateTime                    @updatedAt @map("updated_at")
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user      User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  revisions UserMemoryRevision[]
 
   @@index([userId])
   @@map("user_memories")
 }
 
+/// Audit trail of corrections. Deleted with the memory, so deletion really deletes.
+model UserMemoryRevision {
+  id           String   @id @default(uuid())
+  memoryId     String   @map("memory_id")
+  userId       String   @map("user_id")
+  version      Int
+  previousText String   @map("previous_text")
+  newText      String   @map("new_text")
+  /// correction | ...
+  reason       String
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  memory UserMemory @relation(fields: [memoryId], references: [id], onDelete: Cascade)
+  user   User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([memoryId, version])
+  @@map("user_memory_revisions")
+}
+
+enum CandidateStatus {
+  pending
+  confirmed
+  rejected
+  expired
+}
+
+/// Facts the app *thinks* it learned. Never used in prompts until the user confirms them.
+model UserMemoryCandidate {
+  id                String          @id @default(uuid())
+  userId            String          @map("user_id")
+  candidateText     String          @map("candidate_text")
+  /// Lower-cased, whitespace-collapsed text for de-duplication.
+  normalizedText    String          @map("normalized_text")
+  category          String
+  confidence        Float
+  /// Provenance: which extractor and which message it came from.
+  source            String
+  evidenceMessageId String?         @map("evidence_message_id")
+  /// Existing memory this would correct if confirmed (correction with audit trail).
+  relatedMemoryId   String?         @map("related_memory_id")
+  status            CandidateStatus @default(pending)
+  createdAt         DateTime        @default(now()) @map("created_at")
+  expiresAt         DateTime        @map("expires_at")
+  decidedAt         DateTime?       @map("decided_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, normalizedText])
+  @@index([userId, status])
+  @@map("user_memory_candidates")
+}
+
 model CharacterLore {
-  id           String          @id @default(uuid())
-  characterId  String          @map("character_id")
-  loreText     String          @map("lore_text")
-  topicTags    String[]        @map("topic_tags")
-  sensitivity  LoreSensitivity @default(light)
-  minimumStage Int             @default(1) @map("minimum_stage")
-  active       Boolean         @default(true)
+  id             String                      @id @default(uuid())
+  characterId    String                      @map("character_id")
+  loreText       String                      @map("lore_text")
+  topicTags      String[]                    @map("topic_tags")
+  sensitivity    LoreSensitivity             @default(light)
+  minimumStage   Int                         @default(1) @map("minimum_stage")
+  active         Boolean                     @default(true)
+  embedding      Unsupported("vector(768)")?
+  embeddingModel String?                     @map("embedding_model")
 
   character Character    @relation(fields: [characterId], references: [id], onDelete: Cascade)
   reveals   LoreReveal[]
@@ -169,22 +238,22 @@ model LoreReveal {
 }
 
 model RelationshipState {
-  userId         String   @map("user_id")
-  characterId    String   @map("character_id")
-  stage          Int      @default(1)
+  userId               String    @map("user_id")
+  characterId          String    @map("character_id")
+  stage                Int       @default(1)
   /// Bounded progression signals (not a measure of real emotion). See src/relationship/engine.ts.
-  trustSignal    Float    @default(0) @map("trust_signal")
-  intimacySignal Float    @default(0) @map("intimacy_signal")
-  paused         Boolean  @default(false)
-  stageStartedAt DateTime @default(now()) @map("stage_started_at")
+  trustSignal          Float     @default(0) @map("trust_signal")
+  intimacySignal       Float     @default(0) @map("intimacy_signal")
+  paused               Boolean   @default(false)
+  stageStartedAt       DateTime  @default(now()) @map("stage_started_at")
   /// Meaningful exchanges counted on `countedDay` (local date), capped per day.
-  countedToday   Int      @default(0) @map("counted_today")
-  countedDay     String?  @map("counted_day")
-  lastMood       String?  @map("last_mood")
-  lastLoreAt     DateTime? @map("last_lore_at")
-  turnsSinceLore Int      @default(0) @map("turns_since_lore")
-  messagesSinceSummary Int @default(0) @map("messages_since_summary")
-  updatedAt      DateTime @updatedAt @map("updated_at")
+  countedToday         Int       @default(0) @map("counted_today")
+  countedDay           String?   @map("counted_day")
+  lastMood             String?   @map("last_mood")
+  lastLoreAt           DateTime? @map("last_lore_at")
+  turnsSinceLore       Int       @default(0) @map("turns_since_lore")
+  messagesSinceSummary Int       @default(0) @map("messages_since_summary")
+  updatedAt            DateTime  @updatedAt @map("updated_at")
 
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   character Character @relation(fields: [characterId], references: [id], onDelete: Cascade)

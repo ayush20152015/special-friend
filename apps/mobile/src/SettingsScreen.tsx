@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
-import { MEMORY_MAX_LENGTH, type MemoryItem, type Preferences, type RelationshipInfo } from "@sf/shared";
+import { MEMORY_MAX_LENGTH, type MemoryCandidate, type MemoryItem, type Preferences, type RelationshipInfo } from "@sf/shared";
 import { api, ApiRequestError } from "./api";
 import { colors } from "./theme";
 
@@ -60,6 +60,7 @@ export function SettingsScreen({ characterName, onClose, onAccountDeleted }: { c
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [memories, setMemories] = useState<MemoryItem[]>([]);
+  const [candidates, setCandidates] = useState<MemoryCandidate[]>([]);
   const [relationship, setRelationship] = useState<RelationshipInfo | null>(null);
   const [prefs, setPrefs] = useState<Preferences | null>(null);
   const [newMemory, setNewMemory] = useState("");
@@ -70,8 +71,9 @@ export function SettingsScreen({ characterName, onClose, onAccountDeleted }: { c
     setLoading(true);
     setError(null);
     try {
-      const [m, r, p] = await Promise.all([api.memories(), api.relationship(), api.preferences()]);
+      const [m, r, p, c] = await Promise.all([api.memories(), api.relationship(), api.preferences(), api.candidates()]);
       setMemories(m.memories);
+      setCandidates(c.candidates);
       setRelationship(r.relationship);
       setPrefs(p.preferences);
     } catch (e) {
@@ -129,7 +131,8 @@ export function SettingsScreen({ characterName, onClose, onAccountDeleted }: { c
 
       <Section title="What she remembers about you">
         <Text style={styles.help}>
-          Only things you ask her to remember (say "remember that…" in chat, or add one here). Review, correct or delete anytime.
+          Only things you ask her to remember (say "remember that…" in chat, or add one here) and suggestions you keep.
+          Review, correct or delete anytime.
           Passwords, OTPs and ID numbers are never stored.
         </Text>
         {memories.length === 0 && <Text style={styles.muted}>Nothing yet.</Text>}
@@ -153,7 +156,10 @@ export function SettingsScreen({ characterName, onClose, onAccountDeleted }: { c
             </View>
           ) : (
             <View key={m.id} style={styles.row}>
-              <Text style={styles.memory}>{m.text}</Text>
+              <Text style={styles.memory}>
+                {m.text}
+                {m.version > 1 && <Text style={styles.muted}> (edited)</Text>}
+              </Text>
               <Pressable style={styles.smallButton} onPress={() => setEditing({ id: m.id, text: m.text })} accessibilityRole="button" accessibilityLabel={`Edit ${m.text}`}>
                 <Text style={styles.smallButtonText}>Edit</Text>
               </Pressable>
@@ -191,6 +197,63 @@ export function SettingsScreen({ characterName, onClose, onAccountDeleted }: { c
           />
         )}
       </Section>
+
+      {prefs && (
+        <Section title="Suggested memories">
+          <Text style={styles.help}>
+            If you turn this on, {characterName} occasionally suggests things to remember from your chats (like a favourite
+            food or an upcoming exam). Nothing is saved unless you keep it. Passing moods and sensitive details (health,
+            religion, money, contact details) are never suggested.
+          </Text>
+          <Pressable
+            style={[styles.smallButton, prefs.personalization && styles.primary]}
+            accessibilityRole="switch"
+            accessibilityState={{ checked: prefs.personalization }}
+            onPress={() =>
+              run(async () => setPrefs((await api.updatePreferences({ personalization: !prefs.personalization })).preferences))
+            }
+          >
+            <Text style={prefs.personalization ? styles.primaryText : styles.smallButtonText}>
+              {prefs.personalization ? "Suggestions on" : "Suggestions off"}
+            </Text>
+          </Pressable>
+          {candidates.map((c) => (
+            <View key={c.id} style={styles.row}>
+              <Text style={styles.memory}>
+                {c.text}
+                {c.replacesMemoryText && <Text style={styles.muted}> (replaces "{c.replacesMemoryText}")</Text>}
+              </Text>
+              <Pressable
+                style={[styles.smallButton, styles.primary]}
+                accessibilityRole="button"
+                accessibilityLabel={`Keep ${c.text}`}
+                onPress={() =>
+                  run(async () => {
+                    await api.confirmCandidate(c.id);
+                    setCandidates((x) => x.filter((y) => y.id !== c.id));
+                    setMemories((await api.memories()).memories);
+                  }, "Saved.")
+                }
+              >
+                <Text style={styles.primaryText}>Keep</Text>
+              </Pressable>
+              <Pressable
+                style={styles.smallButton}
+                accessibilityRole="button"
+                accessibilityLabel={`Discard ${c.text}`}
+                onPress={() =>
+                  run(async () => {
+                    await api.rejectCandidate(c.id);
+                    setCandidates((x) => x.filter((y) => y.id !== c.id));
+                  })
+                }
+              >
+                <Text style={styles.smallButtonText}>Discard</Text>
+              </Pressable>
+            </View>
+          ))}
+        </Section>
+      )}
 
       {relationship && (
         <Section title={`You and ${characterName}`}>

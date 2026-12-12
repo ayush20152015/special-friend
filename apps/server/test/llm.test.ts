@@ -82,7 +82,7 @@ describe("prompt assembly", () => {
     userLocalTime: "Tuesday 08:30",
     stage: STAGES[0]!,
     tone: "playful" as const,
-    userMemories: [] as string[],
+    userMemories: [] as Array<{ text: string; provenance: string }>,
     sharedHistory: [] as string[],
     loreRecall: [] as string[],
     notes: [] as string[],
@@ -103,7 +103,7 @@ describe("prompt assembly", () => {
   });
 
   it("keeps user memories and character lore in separate, labelled sections", () => {
-    const p = buildSystemPrompt({ ...base, userMemories: ["Ravi's exam is on Friday"], loreOffer: "She burnt Maggi once." });
+    const p = buildSystemPrompt({ ...base, userMemories: [{ text: "Ravi's exam is on Friday", provenance: "you told me on 12 Dec 2026" }], loreOffer: "She burnt Maggi once." });
     const userIdx = p.indexOf("Facts about THE USER");
     const loreIdx = p.indexOf("Your fictional backstory (facts about YOU");
     expect(userIdx).toBeGreaterThan(-1);

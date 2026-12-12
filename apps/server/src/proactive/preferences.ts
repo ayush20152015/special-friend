@@ -15,18 +15,20 @@ import { isValidTimezone } from "../lib/time.js";
  * Reads the JSON columns users.notification_preferences / users.quiet_hours with defaults.
  * quiet_hours stores {start,end}, {off:true}, or {} (= default).
  */
-export function readPreferences(user: Pick<User, "timezone" | "notificationPreferences" | "quietHours">): Preferences {
+export function readPreferences(
+  user: Pick<User, "timezone" | "notificationPreferences" | "quietHours" | "personalizationEnabled">,
+): Preferences {
   const notifications = NotificationPrefs.parse(
     user.notificationPreferences && typeof user.notificationPreferences === "object" ? user.notificationPreferences : {},
   );
   const raw = (user.quietHours ?? {}) as Record<string, unknown>;
   const quietHours = raw.off ? null : QuietHours.safeParse(raw).data ?? { ...DEFAULT_QUIET_HOURS };
   const timezone = isValidTimezone(user.timezone) ? user.timezone : DEFAULT_TIMEZONE;
-  return { timezone, notifications, quietHours };
+  return { timezone, notifications, quietHours, personalization: user.personalizationEnabled };
 }
 
 /** Bump when the cached shape changes so old entries are ignored. */
-export const PREFERENCES_CACHE_VERSION = 1;
+export const PREFERENCES_CACHE_VERSION = 2;
 
 export function preferencesService(prisma: PrismaClient, cache: Cache = noCache()) {
   return {
@@ -53,6 +55,7 @@ export function preferencesService(prisma: PrismaClient, cache: Cache = noCache(
           timezone: patch.timezone ?? current.timezone,
           notificationPreferences: notifications,
           quietHours: quietHours ? quietHours : { off: true },
+          ...(patch.personalization !== undefined ? { personalizationEnabled: patch.personalization } : {}),
         },
       });
       // Invalidate after the durable write, so the next read can't see stale settings.

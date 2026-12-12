@@ -118,6 +118,8 @@ export const Preferences = z.object({
   timezone: z.string(),
   notifications: NotificationPrefs,
   quietHours: QuietHours,
+  /** Consent to suggest memories from conversations. Off by default. */
+  personalization: z.boolean(),
 });
 export type Preferences = z.infer<typeof Preferences>;
 
@@ -125,6 +127,7 @@ export const UpdatePreferencesRequest = z.object({
   timezone: z.string().min(1).max(64).optional(),
   notifications: NotificationPrefs.partial().optional(),
   quietHours: QuietHours.optional(),
+  personalization: z.boolean().optional(),
 });
 export type UpdatePreferencesRequest = z.infer<typeof UpdatePreferencesRequest>;
 
@@ -132,10 +135,18 @@ export type UpdatePreferencesRequest = z.infer<typeof UpdatePreferencesRequest>;
 
 export const MEMORY_MAX_LENGTH = 300;
 
+export const MemorySource = z.enum(["chat", "telegram_command", "web", "suggestion"]);
+export type MemorySource = z.infer<typeof MemorySource>;
+
 export const MemoryItem = z.object({
   id: z.string(),
   text: z.string(),
   category: z.string(),
+  /** Where it came from (provenance). */
+  source: z.string(),
+  /** 1 = original; higher = corrected (see revisions). */
+  version: z.number().int(),
+  lastConfirmedAt: z.string().nullable(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
@@ -146,6 +157,28 @@ export type MemoryWrite = z.infer<typeof MemoryWrite>;
 
 export const MemoriesResponse = z.object({ memories: z.array(MemoryItem) });
 export type MemoriesResponse = z.infer<typeof MemoriesResponse>;
+
+export const MemoryRevision = z.object({
+  version: z.number().int(),
+  previousText: z.string(),
+  newText: z.string(),
+  reason: z.string(),
+  createdAt: z.string(),
+});
+export type MemoryRevision = z.infer<typeof MemoryRevision>;
+
+/** Something the app thinks it learned; shown for confirmation, never used until confirmed. */
+export const MemoryCandidate = z.object({
+  id: z.string(),
+  text: z.string(),
+  category: z.string(),
+  confidence: z.number(),
+  /** Set when confirming it would correct an existing memory. */
+  replacesMemoryText: z.string().nullable(),
+  createdAt: z.string(),
+  expiresAt: z.string(),
+});
+export type MemoryCandidate = z.infer<typeof MemoryCandidate>;
 
 // ---------- Relationship ----------
 

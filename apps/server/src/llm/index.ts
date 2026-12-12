@@ -8,9 +8,42 @@ export * from "./types.js";
 export function createProvider(env: Env): LlmProvider {
   if (env.LLM_PROVIDER === "gemini") {
     if (!env.GEMINI_API_KEY) throw new Error("GEMINI_API_KEY is required when LLM_PROVIDER=gemini");
-    return new GeminiProvider({ apiKey: env.GEMINI_API_KEY, model: env.GEMINI_MODEL, timeoutMs: env.LLM_TIMEOUT_MS });
+    const models = [env.GEMINI_MODEL, ...env.GEMINI_FALLBACK_MODELS.split(",").map((m) => m.trim()).filter(Boolean)];
+    const providers = [...new Set(models)].map(
+      (model) => new GeminiProvider({ apiKey: env.GEMINI_API_KEY!, model, timeoutMs: env.LLM_TIMEOUT_MS }),
+    );
+    return providers.length === 1 ? providers[0]! : new FallbackProvider(providers);
   }
   return new MockProvider();
+}
+
+/**
+ * Tries each provider in order, moving on when one is rate-limited or out of quota (429). Each Gemini
+ * model has its own free-tier quota, so a lighter model keeps her talking when the main one runs out.
+ * A provider that hit its limit is skipped for a cool-down so we don't spend a request on it every message.
+ */
+export class FallbackProvider implements LlmProvider {
+  readonly name: string;
+  private coolUntil = new Map<number, number>();
+  constructor(private providers: LlmProvider[], private coolDownMs = 10 * 60_000, private now = () => Date.now()) {
+    this.name = providers[0]!.name;
+  }
+
+  async generate(req: LlmRequest): Promise<LlmResult> {
+    let lastErr: unknown;
+    for (const [i, p] of this.providers.entries()) {
+      if ((this.coolUntil.get(i) ?? 0) > this.now() && i < this.providers.length - 1) continue;
+      try {
+        return await p.generate(req);
+      } catch (err) {
+        lastErr = err;
+        if (!(err instanceof LlmError && err.kind === "rate_limited")) throw err;
+        this.coolUntil.set(i, this.now() + this.coolDownMs);
+        console.warn(`[llm] provider #${i} rate-limited; trying next`);
+      }
+    }
+    throw lastErr;
+  }
 }
 
 /** One retry with a short backoff for retryable failures (timeouts, 429, 5xx). */

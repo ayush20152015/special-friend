@@ -1,0 +1,48 @@
+# Typecheck and the full server test suite on every pull request and push to main.
+# Real Postgres and Redis as service containers; the LLM is always mocked (no secrets needed).
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: sf
+          POSTGRES_PASSWORD: sf_dev_password
+          POSTGRES_DB: special_friend
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U sf" --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql://sf:sf_dev_password@localhost:5432/special_friend?schema=test
+      TEST_REDIS_URL: redis://localhost:6379/15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run generate -w @sf/server
+      - run: npm run typecheck
+      - run: npm test

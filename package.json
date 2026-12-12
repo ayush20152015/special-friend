@@ -3,7 +3,7 @@
   "private": true,
   "workspaces": ["packages/*", "apps/*"],
   "scripts": {
-    "db:up": "docker compose up -d db",
+    "db:up": "docker compose up -d db redis",
     "db:down": "docker compose down",
     "dev:server": "npm run dev -w @sf/server",
     "dev:mobile": "npm run start -w @sf/mobile",

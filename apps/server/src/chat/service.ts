@@ -8,6 +8,7 @@ import { explicitRememberRequest, userMemoryService } from "../memory/userMemory
 import { relationshipService } from "../relationship/service.js";
 import type { MessageSignals } from "../relationship/signals.js";
 import { analyzeMessage } from "../relationship/signals.js";
+import { noCache, type Cache, type CachedMessage } from "../cache/cache.js";
 import { assembleContext, type ContextDeps } from "./context.js";
 import { cleanReply, recentTurns } from "./prompt.js";
 
@@ -28,6 +29,8 @@ export interface ChatDeps {
   /** Injectable for tests. */
   rng?: () => number;
   clock?: () => Date;
+  /** Redis cache for recent turns; defaults to none (Postgres only). */
+  cache?: Cache;
 }
 
 const BUSY = "She couldn't reply right now. Please try again.";
@@ -43,6 +46,7 @@ export function chatService(deps: ChatDeps) {
   const { prisma, llm, historyTurns, dailyMessageLimit = 100, retryBackoffMs } = deps;
   const rng = deps.rng ?? Math.random;
   const clock = deps.clock ?? (() => new Date());
+  const cache = deps.cache ?? noCache();
 
   const memories = userMemoryService(prisma);
   const events = relationshipMemory(prisma);
@@ -62,14 +66,36 @@ export function chatService(deps: ChatDeps) {
     return convo;
   }
 
-  async function history(conversationId: string): Promise<LlmMessage[]> {
-    const rows = await prisma.message.findMany({
-      where: { conversationId, role: { in: ["user", "assistant"] } },
-      orderBy: { createdAt: "desc" },
-      take: historyTurns,
-    });
+  const toCached = (m: Message): CachedMessage => ({
+    id: m.id,
+    conversationId: m.conversationId,
+    role: m.role as "user" | "assistant",
+    content: m.content,
+    createdAt: m.createdAt.toISOString(),
+  });
+
+  /** Postgres first (source of truth), then the cache. A cache failure never loses the message. */
+  async function saveMessage(userId: string, data: Parameters<typeof prisma.message.create>[0]["data"]) {
+    const row = await prisma.message.create({ data });
+    await cache.appendRecent(userId, toCached(row));
+    return row;
+  }
+
+  /** Recent turns: Redis when warm, otherwise Postgres (and refill the cache). */
+  async function history(userId: string, conversationId: string): Promise<LlmMessage[]> {
+    let recent = await cache.getRecent(userId, conversationId);
+    if (!recent) {
+      const version = await cache.recentVersion(userId);
+      const rows = await prisma.message.findMany({
+        where: { conversationId, role: { in: ["user", "assistant"] } },
+        orderBy: { createdAt: "desc" },
+        take: Math.max(historyTurns, cache.config.recentMax),
+      });
+      recent = rows.reverse().map(toCached);
+      await cache.fillRecent(userId, version, recent);
+    }
     return recentTurns(
-      rows.reverse().map((m) => ({ role: m.role as "user" | "assistant", content: m.content })),
+      recent.slice(-historyTurns).map((m) => ({ role: m.role, content: m.content })),
       historyTurns,
     );
   }
@@ -78,7 +104,7 @@ export function chatService(deps: ChatDeps) {
     convo: { id: string; user: User },
     turn: { message: string; signals: MessageSignals; gapHours: number | null; notes: string[] },
   ): Promise<ChatMessage> {
-    const turns = await history(convo.id);
+    const turns = await history(convo.user.id, convo.id);
     if (!turns.length || turns.at(-1)!.role !== "user") {
       throw new HttpError(409, "nothing_to_reply", "The last message already has a reply");
     }
@@ -98,8 +124,11 @@ export function chatService(deps: ChatDeps) {
     if (!text) throw new HttpError(502, "llm_malformed_response", BUSY);
     console.info(`[llm] provider=${llm.name} model=${result.model} ms=${Date.now() - started}`);
 
-    const saved = await prisma.message.create({
-      data: { conversationId: convo.id, role: "assistant", content: text, providerModel: result.model },
+    const saved = await saveMessage(convo.user.id, {
+      conversationId: convo.id,
+      role: "assistant",
+      content: text,
+      providerModel: result.model,
     });
     await prisma.conversation.update({ where: { id: convo.id }, data: { updatedAt: now } });
 
@@ -135,6 +164,7 @@ export function chatService(deps: ChatDeps) {
     events,
     relationship,
     contextDeps,
+    cache,
     /** Resolves when background work (summaries) has finished. */
     idle: () => Promise.all([...pending]),
 
@@ -186,9 +216,7 @@ export function chatService(deps: ChatDeps) {
       });
       const gapHours = previous ? (now.getTime() - previous.createdAt.getTime()) / 3_600_000 : null;
 
-      const userMessage = toChatMessage(
-        await prisma.message.create({ data: { conversationId, role: "user", content, createdAt: now } }),
-      );
+      const userMessage = toChatMessage(await saveMessage(userId, { conversationId, role: "user", content, createdAt: now }));
       const { signals } = await relationship.onUserMessage(userId, content, now, convo.user.timezone);
       return { userMessage, reply: await reply(convo, { message: content, signals, gapHours, notes }) };
     },
@@ -203,8 +231,13 @@ export function chatService(deps: ChatDeps) {
     /** Stores an app-initiated message (good morning etc.) in the user's conversation. */
     async addProactiveMessage(userId: string, text: string, model: string | null, now: Date) {
       const convo = await this.getOrCreateConversation(userId);
-      return prisma.message.create({
-        data: { conversationId: convo.id, role: "assistant", source: "proactive", content: text, providerModel: model, createdAt: now },
+      return saveMessage(userId, {
+        conversationId: convo.id,
+        role: "assistant",
+        source: "proactive",
+        content: text,
+        providerModel: model,
+        createdAt: now,
       });
     },
   };

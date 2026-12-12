@@ -7,6 +7,7 @@ import {
   type Preferences,
   type UpdatePreferencesRequest,
 } from "@sf/shared";
+import { noCache, type Cache } from "../cache/cache.js";
 import { HttpError } from "../lib/errors.js";
 import { isValidTimezone } from "../lib/time.js";
 
@@ -24,10 +25,18 @@ export function readPreferences(user: Pick<User, "timezone" | "notificationPrefe
   return { timezone, notifications, quietHours };
 }
 
-export function preferencesService(prisma: PrismaClient) {
+/** Bump when the cached shape changes so old entries are ignored. */
+export const PREFERENCES_CACHE_VERSION = 1;
+
+export function preferencesService(prisma: PrismaClient, cache: Cache = noCache()) {
   return {
     async get(userId: string): Promise<Preferences> {
-      return readPreferences(await prisma.user.findUniqueOrThrow({ where: { id: userId } }));
+      const key = cache.keys.profile(userId);
+      const hit = await cache.getJson<{ v: number; userId: string; preferences: Preferences }>(key);
+      if (hit && hit.v === PREFERENCES_CACHE_VERSION && hit.userId === userId) return hit.preferences;
+      const preferences = readPreferences(await prisma.user.findUniqueOrThrow({ where: { id: userId } }));
+      await cache.setJson(key, { v: PREFERENCES_CACHE_VERSION, userId, preferences }, cache.config.profileTtlS);
+      return preferences;
     },
 
     async update(userId: string, patch: UpdatePreferencesRequest): Promise<Preferences> {
@@ -46,6 +55,8 @@ export function preferencesService(prisma: PrismaClient) {
           quietHours: quietHours ? quietHours : { off: true },
         },
       });
+      // Invalidate after the durable write, so the next read can't see stale settings.
+      await cache.del(cache.keys.profile(userId));
       return readPreferences(saved);
     },
   };

@@ -19,7 +19,9 @@ packages/shared  API contracts (zod schemas + types) used by both
 - [x] M2 — character lore canon, user memory (with review/correct/delete), relationship memory and summaries
 - [x] M3 — relationship stages, mood policy, hybrid lore reveals
 - [x] M4 — good morning / good night / check-ins on Telegram, with timezone, quiet hours, caps and opt-out
-- [ ] Next: push notifications for the mobile app (FCM), vector memory search when needed
+- [x] v2 brief, Phase 1: Redis cache for recent messages and settings, with Postgres fallback
+- [ ] v2 brief, Phases 2–6: pgvector RAG, ML Behaviour Controller, nightly personalization, hardening.
+  See [docs/implementation-plan.md](docs/implementation-plan.md)
 
 ## Setup
 
@@ -28,7 +30,7 @@ Requirements: Node 20+, Docker Desktop, and Expo Go on your phone.
 ```bash
 cp .env.example .env        # then edit values; never commit .env
 npm install
-npm run db:up               # Postgres 16 in Docker
+npm run db:up               # Postgres 16 + Redis 7 in Docker
 npm run migrate             # apply Prisma migrations
 npm run dev:server          # http://localhost:4000/health
 npm run dev:mobile          # scan the QR code with Expo Go
@@ -91,6 +93,14 @@ Every reply is built from separate sources (`apps/server/src/chat/context.ts`):
 - **Mood** (`src/relationship/mood.ts`): a tone hint for the reply (concerned, happy, shy, playful,
   playfully annoyed after a long gap with an apology, sleepy late at night…), with the reason logged.
   It's a style hint only and never overrides the safety rules.
+
+## Cache (Redis)
+
+PostgreSQL is the source of truth. Redis (Render Key Value, free) only caches recent conversation turns
+(`chat:{user}:recent`, 24 h) and settings (`user:{user}:profile_cache`, 1 h). Every message is written to
+Postgres before the cache is touched. If Redis is missing or down, the API reads Postgres instead and
+`/health` reports `"cache": "down"` without failing. Deleting an account also deletes the user's cache keys.
+Key and TTL design: [docs/implementation-plan.md §4](docs/implementation-plan.md#4-redis-key-and-ttl-design).
 
 ## Good morning / good night
 
@@ -156,7 +166,7 @@ Only private chats are answered. Text only for now.
 
 | Command | What it does |
 |---|---|
-| `npm test` | Server unit and integration tests (needs `npm run db:up`; uses a separate `test` schema) |
+| `npm test` | Server unit and integration tests (needs `npm run db:up`; uses a separate `test` schema and Redis DB 15) |
 | `npm run typecheck` | TypeScript across all workspaces |
 | `npm run eval -w @sf/server` | Behaviour evals against the real LLM (needs `LLM_PROVIDER=gemini` and a key in `.env`; add a filter like `-- safety`) |
 | `npm run migrate` | Create/apply dev migrations |

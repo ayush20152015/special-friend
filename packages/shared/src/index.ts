@@ -5,6 +5,8 @@ import { z } from "zod";
 export const HealthResponse = z.object({
   status: z.literal("ok"),
   db: z.enum(["ok", "error"]),
+  /** Redis cache: optional; "down" degrades to Postgres and doesn't fail health. */
+  cache: z.enum(["ok", "down", "disabled"]).optional(),
   time: z.string(),
 });
 export type HealthResponse = z.infer<typeof HealthResponse>;

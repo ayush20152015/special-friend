@@ -16,6 +16,15 @@ const EnvSchema = z.object({
   PUBLIC_URL: z.string().url().optional(),
   RENDER_EXTERNAL_URL: z.string().url().optional(),
   SCHEDULER_INTERVAL_MS: z.coerce.number().int().min(10_000).default(60_000),
+  /** Optional Redis/Key Value cache. Without it everything reads Postgres. */
+  REDIS_URL: z.string().regex(/^rediss?:\/\//, "redis:// or rediss:// URL").optional(),
+  REDIS_KEY_PREFIX: z.string().max(32).default("sf:"),
+  CACHE_RECENT_MAX: z.coerce.number().int().min(10).max(200).default(50),
+  CACHE_RECENT_TTL_S: z.coerce.number().int().positive().default(86_400),
+  CACHE_SESSION_TTL_S: z.coerce.number().int().positive().default(7_200),
+  CACHE_PROFILE_TTL_S: z.coerce.number().int().positive().default(3_600),
+  CACHE_BEHAVIOUR_TTL_S: z.coerce.number().int().positive().default(3_600),
+  CACHE_RESPONSE_TTL_S: z.coerce.number().int().positive().default(3_600),
   DAILY_MESSAGE_LIMIT: z.coerce.number().int().positive().default(100),
   HISTORY_TURNS: z.coerce.number().int().positive().max(50).default(20),
 });

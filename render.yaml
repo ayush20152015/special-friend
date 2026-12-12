@@ -35,6 +35,11 @@ services:
         sync: false # from @BotFather; you enter it in the Render dashboard. Leave empty to turn the bot off.
       - key: DAILY_MESSAGE_LIMIT
         value: "100" # per user, rolling 24h; protects Gemini spend now that sign-up is open
+      - key: REDIS_URL
+        fromService: # private-network URL of the cache below; never public
+          type: keyvalue
+          name: special-friend-cache
+          property: connectionString
       - key: SCHEDULER_INTERVAL_MS
         value: "60000" # good morning / good night scheduler; see .github/workflows/wake-scheduler.yml
 
@@ -56,6 +61,15 @@ services:
         value: "22"
       - key: EXPO_PUBLIC_API_URL
         value: https://special-friend-api.onrender.com
+
+  # Cache/session layer (docs/implementation-plan.md §4). Free: 25 MB, no persistence, which is fine
+  # because Postgres holds every message; the API falls back to Postgres when this is unavailable.
+  - type: keyvalue
+    name: special-friend-cache
+    plan: free
+    region: singapore
+    maxmemoryPolicy: allkeys-lru
+    ipAllowList: [] # no public access; only services on Render's private network
 
 databases:
   - name: special-friend-db

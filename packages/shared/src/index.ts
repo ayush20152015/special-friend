@@ -16,6 +16,7 @@ export const HealthResponse = z.object({
       lastErrorAt: z.string().nullable(),
       checkedAt: z.string().nullable(),
       repairs: z.number(),
+      checkError: z.string().nullable().optional(),
     })
     .optional(),
   time: z.string(),

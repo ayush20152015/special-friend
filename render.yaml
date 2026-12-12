@@ -30,6 +30,25 @@ services:
       - key: APP_ACCESS_KEY
         generateValue: true # random secret; copy it into the app's EXPO_PUBLIC_APP_KEY
 
+  # The website: the Expo app exported as static files (free, served from Render's CDN).
+  # It never contains the access code; people type it on the sign-in screen.
+  - type: web
+    name: special-friend-web
+    runtime: static
+    branch: main
+    autoDeployTrigger: commit
+    buildCommand: npm ci --include=dev && npm run build:web -w @sf/mobile
+    staticPublishPath: apps/mobile/dist
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: EXPO_PUBLIC_API_URL
+        value: https://special-friend-api.onrender.com
+
 databases:
   - name: special-friend-db
     plan: free

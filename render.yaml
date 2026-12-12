@@ -1,0 +1,39 @@
+# Render Blueprint: API server + Postgres, both on free plans.
+# Auto-deploys every commit merged to main. See README "Deploying to Render".
+services:
+  - type: web
+    name: special-friend-api
+    runtime: node
+    plan: free
+    region: singapore
+    branch: main
+    autoDeployTrigger: commit
+    buildCommand: npm ci --include=dev && npm run generate -w @sf/server
+    # Free plan has no pre-deploy step, so migrations run at start (migrate deploy is idempotent).
+    startCommand: npm run start:prod -w @sf/server
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: special-friend-db
+          property: connectionString
+      - key: LLM_PROVIDER
+        value: gemini
+      - key: GEMINI_MODEL
+        value: gemini-flash-latest
+      - key: GEMINI_API_KEY
+        sync: false # you enter this in the Render dashboard; never committed
+      - key: APP_ACCESS_KEY
+        generateValue: true # random secret; copy it into the app's EXPO_PUBLIC_APP_KEY
+
+databases:
+  - name: special-friend-db
+    plan: free
+    region: singapore
+    databaseName: special_friend
+    user: sf
+    postgresMajorVersion: "16"

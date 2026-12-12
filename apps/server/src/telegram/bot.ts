@@ -1,9 +1,11 @@
-import type { PrismaClient } from "@prisma/client";
-import { MAX_MESSAGE_LENGTH } from "@sf/shared";
+import type { PrismaClient, User } from "@prisma/client";
+import { MAX_MESSAGE_LENGTH, MEMORY_MAX_LENGTH, TimeOfDay, type Preferences } from "@sf/shared";
 import { characterProfile } from "../character/profile.js";
 import type { ChatService } from "../chat/service.js";
 import { HttpError } from "../lib/errors.js";
-import type { TelegramApi } from "./client.js";
+import type { PreferencesService } from "../proactive/preferences.js";
+import type { ProactiveChannel } from "../proactive/scheduler.js";
+import { isTelegramUnreachable, type TelegramApi } from "./client.js";
 
 /** Minimal shape of a Telegram Update that we handle. */
 export interface TelegramUpdate {
@@ -18,26 +20,65 @@ export interface TelegramUpdate {
 
 const name = characterProfile.name;
 
+/** Shown in Telegram's command menu (registered on boot). */
+export const BOT_COMMANDS = [
+  { command: "settings", description: "Your good morning/night, quiet hours and timezone" },
+  { command: "morning", description: "Set good-morning time, e.g. /morning 08:30 or off" },
+  { command: "night", description: "Set good-night time, e.g. /night 22:30 or off" },
+  { command: "quiet", description: "Quiet hours, e.g. /quiet 23:30-07:30 or off" },
+  { command: "timezone", description: "Your timezone, e.g. /timezone Asia/Kolkata" },
+  { command: "checkins", description: "Occasional check-ins: /checkins on or off" },
+  { command: "pause", description: "Pause all messages she starts" },
+  { command: "resume", description: "Resume messages she starts" },
+  { command: "memories", description: "What she remembers about you" },
+  { command: "remember", description: "Save a fact, e.g. /remember my exam is on Friday" },
+  { command: "forget", description: "Delete a memory: /forget 2 or /forget all" },
+  { command: "relationship", description: "Where things stand between you" },
+  { command: "slow_down", description: "Take things one step slower" },
+  { command: "reset_relationship", description: "Start over from getting to know each other" },
+  { command: "delete", description: "Delete your account and all chat history" },
+  { command: "help", description: "All commands" },
+];
+
 const TEXT = {
   welcome: (first: string) =>
     `Hii ${first}! Main ${name} hoon 😊 Tumse baat karke achha lagega. Batao, aaj ka din kaisa raha?\n\n` +
-    `(${name} is an AI companion. Type /help for commands.)`,
-  help:
-    `Just message me like you'd text a friend.\n\n` +
-    `/start – say hi\n/help – this message\n/delete – delete your account and our whole chat history`,
+    `(${name} is an AI companion. I'll send a good-morning and good-night message on India time by default. ` +
+    `Change or turn them off with /settings. All commands: /help)`,
+  help: () =>
+    `Just message me like you'd text a friend 🙂\n\n` + BOT_COMMANDS.map((c) => `/${c.command} – ${c.description}`).join("\n"),
   deleted: "Done. Tumhara account aur saari chat delete ho gayi. Agar kabhi wapas aana ho, bas /start bhejna 🙂",
   notText: "Abhi main sirf text padh sakti hoon 😅 Type karke bhejo na?",
   tooLong: `Itna lamba message! 😄 Thoda chhota karke bhejo (max ${MAX_MESSAGE_LENGTH} characters).`,
   groupOnly: "I only chat in private messages. Message me directly 🙂",
   busy: "Sorry, abhi reply nahi kar paa rahi. Thodi der mein phir try karna?",
+  limit: "Aaj bahut baatein ho gayi 😄 Kal phir milte hain? (daily message limit reached)",
 };
 
+function describeSettings(p: Preferences): string {
+  const n = p.notifications;
+  const onOff = (b: boolean) => (b ? "on" : "off");
+  return [
+    `⚙️ Your settings`,
+    `Messages she starts: ${n.enabled ? "on" : "paused (/resume)"}`,
+    `Good morning: ${n.morningTime ?? "off"}`,
+    `Good night: ${n.nightTime ?? "off"}`,
+    `Check-ins: ${onOff(n.checkIns)} (at most one a day)`,
+    `Quiet hours: ${p.quietHours ? `${p.quietHours.start}–${p.quietHours.end}` : "off"}`,
+    `Timezone: ${p.timezone}`,
+    `Max per day: ${n.maxPerDay}`,
+    ``,
+    `She never sends more than 2 messages in a row without hearing from you.`,
+    `Change: /morning 08:30 · /night off · /quiet 23:30-07:30 · /timezone Asia/Kolkata · /checkins off · /pause`,
+  ].join("\n");
+}
+
 /**
- * Handles one Telegram update. Every Telegram user gets their own account (linked by telegram_id)
- * and goes through the same ChatService as the website: same character, history, limits and LLM.
+ * Handles Telegram updates. Every Telegram user gets their own account (linked by telegram_id) and goes
+ * through the same ChatService as the website: same character, memory, relationship engine, limits and LLM.
  */
-export function telegramBot(deps: { prisma: PrismaClient; chat: ChatService; api: TelegramApi }) {
-  const { prisma, chat, api } = deps;
+export function telegramBot(deps: { prisma: PrismaClient; chat: ChatService; prefs: PreferencesService; api: TelegramApi }) {
+  const { prisma, chat, prefs, api } = deps;
 
   // Telegram re-sends an update if our webhook fails; remember recent ids to avoid double replies.
   const seen = new Set<number>();
@@ -55,6 +96,124 @@ export function telegramBot(deps: { prisma: PrismaClient; chat: ChatService; api
     });
   }
 
+  async function memoryList(user: User): Promise<string> {
+    const list = await chat.memories.list(user.id);
+    if (!list.length) return "Abhi tak tumne mujhe kuch yaad rakhne ko nahi bola. Try: /remember my exam is on Friday";
+    return `🧠 Things you asked me to remember:\n${list.map((m, i) => `${i + 1}. ${m.text}`).join("\n")}\n\nDelete one: /forget 2 · all: /forget all`;
+  }
+
+  /** Returns the reply text for a command, or null if it isn't one we know. */
+  async function command(cmd: string, arg: string, user: User): Promise<string | null> {
+    const setTime = async (field: "morningTime" | "nightTime", label: string) => {
+      if (/^off$/i.test(arg)) {
+        await prefs.update(user.id, { notifications: { [field]: null } });
+        return `${label} messages turned off.`;
+      }
+      const t = arg.replace(/\./g, ":").replace(/^(\d):/, "0$1:");
+      if (!TimeOfDay.safeParse(t).success) return `Send a 24-hour time, e.g. /${field === "morningTime" ? "morning 08:30" : "night 22:30"}, or "off".`;
+      const p = await prefs.update(user.id, { notifications: { [field]: t, enabled: true } });
+      const quiet = p.quietHours;
+      const warn = quiet ? `\n(Heads up: nothing is sent during quiet hours ${quiet.start}–${quiet.end}.)` : "";
+      return `Done! ${label} at ${t} (${p.timezone}).${warn}`;
+    };
+
+    switch (cmd) {
+      case "/start": {
+        await prefs.update(user.id, { notifications: { enabled: true } });
+        return TEXT.welcome(user.displayName);
+      }
+      case "/help":
+        return TEXT.help();
+      case "/settings":
+        return describeSettings(await prefs.get(user.id));
+      case "/morning":
+        return setTime("morningTime", "Good-morning");
+      case "/night":
+        return setTime("nightTime", "Good-night");
+      case "/quiet": {
+        if (/^off$/i.test(arg)) {
+          await prefs.update(user.id, { quietHours: null });
+          return "Quiet hours turned off.";
+        }
+        const m = arg.match(/^(\d{1,2}[:.]\d{2})\s*[-–to ]+\s*(\d{1,2}[:.]\d{2})$/i);
+        const norm = (x: string) => x.replace(".", ":").replace(/^(\d):/, "0$1:");
+        if (!m || !TimeOfDay.safeParse(norm(m[1]!)).success || !TimeOfDay.safeParse(norm(m[2]!)).success) {
+          return "Send it like /quiet 23:30-07:30, or /quiet off.";
+        }
+        const p = await prefs.update(user.id, { quietHours: { start: norm(m[1]!), end: norm(m[2]!) } });
+        return `Quiet hours set: ${p.quietHours!.start}–${p.quietHours!.end}. I won't message you then.`;
+      }
+      case "/timezone": {
+        if (!arg) return `Your timezone is ${(await prefs.get(user.id)).timezone}. Change it like /timezone Europe/London`;
+        try {
+          const p = await prefs.update(user.id, { timezone: arg });
+          return `Timezone set to ${p.timezone}.`;
+        } catch (err) {
+          if (err instanceof HttpError) return err.message;
+          throw err;
+        }
+      }
+      case "/checkins": {
+        if (!/^(on|off)$/i.test(arg)) return "Use /checkins on or /checkins off.";
+        const on = /^on$/i.test(arg);
+        await prefs.update(user.id, { notifications: { checkIns: on } });
+        return on ? "Check-ins on (at most one a day) 🙂" : "Check-ins off. Good morning and good night stay as they are.";
+      }
+      case "/pause":
+        await prefs.update(user.id, { notifications: { enabled: false } });
+        return "Paused. I won't start any messages until you send /resume. You can still chat anytime 🙂";
+      case "/resume":
+        await prefs.update(user.id, { notifications: { enabled: true } });
+        return "Resumed! Good morning and good night are back on 🌞🌙";
+      case "/memories":
+        return memoryList(user);
+      case "/remember": {
+        if (!arg) return "Tell me what to remember, e.g. /remember my sister's birthday is 3 March";
+        if (arg.length > MEMORY_MAX_LENGTH) return `That's a bit long; keep it under ${MEMORY_MAX_LENGTH} characters.`;
+        try {
+          await chat.memories.add(user.id, arg);
+          return "Yaad rakh liya ✅ (see /memories)";
+        } catch (err) {
+          if (err instanceof HttpError) return err.message;
+          throw err;
+        }
+      }
+      case "/forget": {
+        if (/^all$/i.test(arg)) {
+          const n = await chat.memories.clear(user.id);
+          return `Done, deleted ${n} ${n === 1 ? "memory" : "memories"}.`;
+        }
+        const idx = Number(arg);
+        const list = await chat.memories.list(user.id);
+        if (!Number.isInteger(idx) || idx < 1 || idx > list.length) return `Send the number from /memories, e.g. /forget 1, or /forget all.`;
+        await chat.memories.remove(user.id, list[idx - 1]!.id);
+        return `Forgot: "${list[idx - 1]!.text}"`;
+      }
+      case "/relationship": {
+        const info = await chat.relationship.info(user.id);
+        return `${info.explanation}\n\nOptions: /slow_down · /reset_relationship · ${info.paused ? "/resume_progress" : "/pause_progress"}`;
+      }
+      case "/slow_down": {
+        const info = await chat.relationship.slowDown(user.id);
+        return `Of course 🙂 We'll take it slower. ${info.explanation}`;
+      }
+      case "/pause_progress": {
+        const info = await chat.relationship.setPaused(user.id, true);
+        return `Okay, we'll keep things as they are. ${info.explanation}`;
+      }
+      case "/resume_progress": {
+        const info = await chat.relationship.setPaused(user.id, false);
+        return info.explanation;
+      }
+      case "/reset_relationship": {
+        const info = await chat.relationship.reset(user.id);
+        return `Fresh start 🙂 ${info.explanation} (Your memories and chat history are kept; use /forget all or /delete for those.)`;
+      }
+      default:
+        return null;
+    }
+  }
+
   return {
     async handleUpdate(update: TelegramUpdate): Promise<void> {
       if (seen.has(update.update_id)) return;
@@ -68,16 +227,21 @@ export function telegramBot(deps: { prisma: PrismaClient; chat: ChatService; api
       if (typeof msg.text !== "string") return api.sendMessage(chatId, TEXT.notText);
 
       const text = msg.text.trim();
-      const command = text.startsWith("/") ? text.split(/[\s@]/)[0]!.toLowerCase() : null;
-
-      if (command === "/delete") {
-        await prisma.user.deleteMany({ where: { telegramId: String(msg.from.id) } });
-        return api.sendMessage(chatId, TEXT.deleted);
+      if (text.startsWith("/")) {
+        const [rawCmd, ...rest] = text.split(/\s+/);
+        const cmd = rawCmd!.split("@")[0]!.toLowerCase();
+        const arg = rest.join(" ").trim();
+        if (cmd === "/delete") {
+          await prisma.user.deleteMany({ where: { telegramId: String(msg.from.id) } });
+          return api.sendMessage(chatId, TEXT.deleted);
+        }
+        const user = await userFor(msg.from);
+        const reply = await command(cmd, arg, user);
+        if (reply !== null) return api.sendMessage(chatId, reply);
+        return api.sendMessage(chatId, "Ye command mujhe nahi aati 😅 /help dekh lo.");
       }
 
       const user = await userFor(msg.from);
-      if (command === "/start") return api.sendMessage(chatId, TEXT.welcome(user.displayName));
-      if (command === "/help") return api.sendMessage(chatId, TEXT.help);
       if (!text) return;
       if (text.length > MAX_MESSAGE_LENGTH) return api.sendMessage(chatId, TEXT.tooLong);
 
@@ -89,9 +253,7 @@ export function telegramBot(deps: { prisma: PrismaClient; chat: ChatService; api
         const { reply } = await chat.sendMessage(user.id, convo.id, text);
         await api.sendMessage(chatId, reply.content);
       } catch (err) {
-        if (err instanceof HttpError && err.code === "daily_limit_reached") {
-          return api.sendMessage(chatId, "Aaj bahut baatein ho gayi 😄 Kal phir milte hain? (daily message limit reached)");
-        }
+        if (err instanceof HttpError && err.code === "daily_limit_reached") return api.sendMessage(chatId, TEXT.limit);
         if (err instanceof HttpError && err.code.startsWith("llm_")) return api.sendMessage(chatId, TEXT.busy);
         throw err;
       } finally {
@@ -102,3 +264,14 @@ export function telegramBot(deps: { prisma: PrismaClient; chat: ChatService; api
 }
 
 export type TelegramBot = ReturnType<typeof telegramBot>;
+
+/** Delivers app-initiated messages over Telegram. In a private chat, chat id == user id. */
+export function telegramChannel(api: TelegramApi): ProactiveChannel {
+  return {
+    async deliver(user, text) {
+      if (!user.telegramId) throw new Error("no telegram id");
+      await api.sendMessage(user.telegramId, text);
+    },
+    isUnreachable: isTelegramUnreachable,
+  };
+}

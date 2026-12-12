@@ -11,7 +11,8 @@
     "generate": "prisma generate",
     "typecheck": "tsc -p .",
     "test": "vitest run",
-    "start:prod": "prisma migrate deploy && tsx src/index.ts"
+    "start:prod": "prisma migrate deploy && tsx src/index.ts",
+    "eval": "tsx --env-file=../../.env eval/run.ts"
   },
   "dependencies": {
     "@prisma/client": "^5.22.0",

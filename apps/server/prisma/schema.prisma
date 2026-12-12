@@ -19,6 +19,11 @@ enum MessageRole {
   system
 }
 
+enum MessageSource {
+  chat
+  proactive
+}
+
 enum ConsentStatus {
   pending
   confirmed
@@ -104,6 +109,8 @@ model Message {
   conversationId String      @map("conversation_id")
   role           MessageRole
   content        String
+  /// chat = normal turn; proactive = good morning / good night / check-in sent by the app.
+  source         MessageSource @default(chat)
   providerModel  String?     @map("provider_model")
   createdAt      DateTime    @default(now()) @map("created_at")
 
@@ -165,9 +172,18 @@ model RelationshipState {
   userId         String   @map("user_id")
   characterId    String   @map("character_id")
   stage          Int      @default(1)
+  /// Bounded progression signals (not a measure of real emotion). See src/relationship/engine.ts.
   trustSignal    Float    @default(0) @map("trust_signal")
   intimacySignal Float    @default(0) @map("intimacy_signal")
   paused         Boolean  @default(false)
+  stageStartedAt DateTime @default(now()) @map("stage_started_at")
+  /// Meaningful exchanges counted on `countedDay` (local date), capped per day.
+  countedToday   Int      @default(0) @map("counted_today")
+  countedDay     String?  @map("counted_day")
+  lastMood       String?  @map("last_mood")
+  lastLoreAt     DateTime? @map("last_lore_at")
+  turnsSinceLore Int      @default(0) @map("turns_since_lore")
+  messagesSinceSummary Int @default(0) @map("messages_since_summary")
   updatedAt      DateTime @updatedAt @map("updated_at")
 
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -200,9 +216,13 @@ model ScheduledMessage {
   timezone       String
   status         ScheduledMessageStatus @default(pending)
   idempotencyKey String                 @unique @map("idempotency_key")
+  sentAt         DateTime?              @map("sent_at")
+  /// Failure reason (no message content).
+  detail         String?
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([status, scheduledAt])
+  @@index([userId, scheduledAt])
   @@map("scheduled_messages")
 }

@@ -35,6 +35,8 @@ services:
         sync: false # from @BotFather; you enter it in the Render dashboard. Leave empty to turn the bot off.
       - key: DAILY_MESSAGE_LIMIT
         value: "100" # per user, rolling 24h; protects Gemini spend now that sign-up is open
+      - key: SCHEDULER_INTERVAL_MS
+        value: "60000" # good morning / good night scheduler; see .github/workflows/wake-scheduler.yml
 
   # The website: the Expo app exported as static files (free, served from Render's CDN).
   # Users sign up / log in with email + password (JWT auth).

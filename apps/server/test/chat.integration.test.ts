@@ -1,7 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import request from "supertest";
 import { PrismaClient } from "@prisma/client";
-import { ensureCharacter } from "../src/chat/service.js";
+import { seedCharacter } from "../src/character/seed.js";
 import { LlmError } from "../src/llm/index.js";
 import { FakeProvider, makeApp, prisma, resetDb, signUp } from "./helpers.js";
 
@@ -11,7 +11,7 @@ const app = makeApp(llm);
 let alice: Awaited<ReturnType<typeof signUp>>;
 beforeEach(async () => {
   await resetDb();
-  await ensureCharacter(prisma);
+  await seedCharacter(prisma);
   llm.queue = [];
   llm.calls = [];
   alice = await signUp(app, "alice");

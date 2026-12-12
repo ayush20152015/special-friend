@@ -1,9 +1,11 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import request from "supertest";
 import { createApp } from "../src/app.js";
-import { chatService, ensureCharacter } from "../src/chat/service.js";
+import { chatService } from "../src/chat/service.js";
+import { seedCharacter } from "../src/character/seed.js";
 import { LlmError } from "../src/llm/index.js";
 import { telegramBot, type TelegramUpdate } from "../src/telegram/bot.js";
+import { preferencesService } from "../src/proactive/preferences.js";
 import type { TelegramApi } from "../src/telegram/client.js";
 import { TELEGRAM_WEBHOOK_PATH } from "../src/routes/telegram.js";
 import { FakeProvider, prisma, resetDb } from "./helpers.js";
@@ -18,6 +20,7 @@ class FakeTelegram implements TelegramApi {
     this.typing++;
   }
   async setWebhook() {}
+  async setMyCommands() {}
 }
 
 const llm = new FakeProvider();
@@ -27,8 +30,8 @@ let nextId = 1;
 
 function make(dailyMessageLimit = 100) {
   tg = new FakeTelegram();
-  const chat = chatService({ prisma, llm, historyTurns: 20, retryBackoffMs: 0, dailyMessageLimit });
-  bot = telegramBot({ prisma, chat, api: tg });
+  const chat = chatService({ prisma, llm, historyTurns: 20, retryBackoffMs: 0, dailyMessageLimit, rng: () => 0.9 });
+  bot = telegramBot({ prisma, chat, prefs: preferencesService(prisma), api: tg });
 }
 
 const msg = (text: string | undefined, from = 111, chatType = "private"): TelegramUpdate => ({
@@ -38,7 +41,7 @@ const msg = (text: string | undefined, from = 111, chatType = "private"): Telegr
 
 beforeEach(async () => {
   await resetDb();
-  await ensureCharacter(prisma);
+  await seedCharacter(prisma);
   llm.queue = [];
   llm.calls = [];
   make();
@@ -66,6 +69,63 @@ describe("telegram bot", () => {
     await bot.handleUpdate(msg("hi from A", 1));
     await bot.handleUpdate(msg("hi from B", 2));
     expect(llm.calls.at(-1)!.messages.map((m) => m.content)).toEqual(["hi from B"]);
+  });
+
+  it("settings commands update preferences and validate input", async () => {
+    await bot.handleUpdate(msg("/morning 7:45"));
+    expect(tg.sent.at(-1)!.text).toMatch(/Good-morning at 07:45 \(Asia\/Kolkata\)/);
+    await bot.handleUpdate(msg("/night off"));
+    await bot.handleUpdate(msg("/quiet 23:00-06:30"));
+    await bot.handleUpdate(msg("/timezone Mars/Olympus"));
+    expect(tg.sent.at(-1)!.text).toMatch(/Unknown timezone/);
+    await bot.handleUpdate(msg("/timezone Europe/London"));
+    await bot.handleUpdate(msg("/checkins off"));
+    await bot.handleUpdate(msg("/morning 25:00"));
+    expect(tg.sent.at(-1)!.text).toMatch(/24-hour time/);
+    await bot.handleUpdate(msg("/settings"));
+    const s = tg.sent.at(-1)!.text;
+    expect(s).toMatch(/Good morning: 07:45/);
+    expect(s).toMatch(/Good night: off/);
+    expect(s).toMatch(/Quiet hours: 23:00–06:30/);
+    expect(s).toMatch(/Timezone: Europe\/London/);
+    expect(s).toMatch(/Check-ins: off/);
+  });
+
+  it("/pause and /resume toggle app-initiated messages", async () => {
+    await bot.handleUpdate(msg("/pause"));
+    await bot.handleUpdate(msg("/settings"));
+    expect(tg.sent.at(-1)!.text).toMatch(/paused/);
+    await bot.handleUpdate(msg("/resume"));
+    await bot.handleUpdate(msg("/settings"));
+    expect(tg.sent.at(-1)!.text).toMatch(/Messages she starts: on/);
+  });
+
+  it("/remember, /memories and /forget manage user memories; secrets are refused", async () => {
+    await bot.handleUpdate(msg("/remember my exam is on Friday"));
+    await bot.handleUpdate(msg("/remember I love mango lassi"));
+    await bot.handleUpdate(msg("/remember my otp is 123456"));
+    expect(tg.sent.at(-1)!.text).toMatch(/don't store/);
+    await bot.handleUpdate(msg("/memories"));
+    expect(tg.sent.at(-1)!.text).toMatch(/1\. my exam is on Friday\n2\. I love mango lassi/);
+    await bot.handleUpdate(msg("/forget 1"));
+    await bot.handleUpdate(msg("/memories"));
+    expect(tg.sent.at(-1)!.text).not.toMatch(/exam/);
+    await bot.handleUpdate(msg("/forget all"));
+    expect(await prisma.userMemory.count()).toBe(0);
+  });
+
+  it("relationship commands explain, slow down, pause and reset", async () => {
+    await bot.handleUpdate(msg("/relationship"));
+    expect(tg.sent.at(-1)!.text).toMatch(/Stage 1 of 4: Getting to know each other/);
+    await bot.handleUpdate(msg("/pause_progress"));
+    expect(tg.sent.at(-1)!.text).toMatch(/paused/);
+    await bot.handleUpdate(msg("/reset_relationship"));
+    expect(tg.sent.at(-1)!.text).toMatch(/Fresh start/);
+  });
+
+  it("unknown commands get a hint", async () => {
+    await bot.handleUpdate(msg("/dance"));
+    expect(tg.sent.at(-1)!.text).toMatch(/\/help/);
   });
 
   it("ignores a duplicate update (Telegram retry)", async () => {

@@ -1,0 +1,137 @@
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import request from "supertest";
+import { createApp } from "../src/app.js";
+import { chatService, ensureCharacter } from "../src/chat/service.js";
+import { LlmError } from "../src/llm/index.js";
+import { telegramBot, type TelegramUpdate } from "../src/telegram/bot.js";
+import type { TelegramApi } from "../src/telegram/client.js";
+import { TELEGRAM_WEBHOOK_PATH } from "../src/routes/telegram.js";
+import { FakeProvider, prisma, resetDb } from "./helpers.js";
+
+class FakeTelegram implements TelegramApi {
+  sent: Array<{ chatId: number; text: string }> = [];
+  typing = 0;
+  async sendMessage(chatId: number, text: string) {
+    this.sent.push({ chatId, text });
+  }
+  async sendTyping() {
+    this.typing++;
+  }
+  async setWebhook() {}
+}
+
+const llm = new FakeProvider();
+let tg: FakeTelegram;
+let bot: ReturnType<typeof telegramBot>;
+let nextId = 1;
+
+function make(dailyMessageLimit = 100) {
+  tg = new FakeTelegram();
+  const chat = chatService({ prisma, llm, historyTurns: 20, retryBackoffMs: 0, dailyMessageLimit });
+  bot = telegramBot({ prisma, chat, api: tg });
+}
+
+const msg = (text: string | undefined, from = 111, chatType = "private"): TelegramUpdate => ({
+  update_id: nextId++,
+  message: { message_id: nextId, chat: { id: from, type: chatType }, from: { id: from, first_name: "Ravi" }, text },
+});
+
+beforeEach(async () => {
+  await resetDb();
+  await ensureCharacter(prisma);
+  llm.queue = [];
+  llm.calls = [];
+  make();
+});
+afterAll(() => prisma.$disconnect());
+
+describe("telegram bot", () => {
+  it("/start creates a user and greets them by name", async () => {
+    await bot.handleUpdate(msg("/start"));
+    const user = await prisma.user.findUnique({ where: { telegramId: "111" } });
+    expect(user?.displayName).toBe("Ravi");
+    expect(tg.sent.at(-1)!.text).toMatch(/Hii Ravi! Main Aanya hoon/);
+  });
+
+  it("replies to text through the shared chat service and stores history", async () => {
+    llm.queue.push("Achha ji! Kaise ho?");
+    await bot.handleUpdate(msg("Sorry, aaj busy tha"));
+    expect(tg.sent.at(-1)).toEqual({ chatId: 111, text: "Achha ji! Kaise ho?" });
+    expect(tg.typing).toBeGreaterThan(0);
+    const rows = await prisma.message.findMany({ orderBy: { createdAt: "asc" } });
+    expect(rows.map((r) => [r.role, r.content])).toEqual([["user", "Sorry, aaj busy tha"], ["assistant", "Achha ji! Kaise ho?"]]);
+  });
+
+  it("keeps separate history per Telegram user", async () => {
+    await bot.handleUpdate(msg("hi from A", 1));
+    await bot.handleUpdate(msg("hi from B", 2));
+    expect(llm.calls.at(-1)!.messages.map((m) => m.content)).toEqual(["hi from B"]);
+  });
+
+  it("ignores a duplicate update (Telegram retry)", async () => {
+    const u = msg("hello");
+    await bot.handleUpdate(u);
+    await bot.handleUpdate(u);
+    expect(llm.calls).toHaveLength(1);
+  });
+
+  it("handles non-text, group chats and over-long messages without calling the LLM", async () => {
+    await bot.handleUpdate(msg(undefined));
+    expect(tg.sent.at(-1)!.text).toMatch(/sirf text/);
+    await bot.handleUpdate(msg("hi", 111, "group"));
+    expect(tg.sent.at(-1)!.text).toMatch(/private messages/);
+    await bot.handleUpdate(msg("x".repeat(2001)));
+    expect(tg.sent.at(-1)!.text).toMatch(/lamba/);
+    expect(llm.calls).toHaveLength(0);
+  });
+
+  it("sends a friendly message when the LLM fails", async () => {
+    llm.queue.push(new LlmError("timeout", "t", false));
+    await bot.handleUpdate(msg("hello"));
+    expect(tg.sent.at(-1)!.text).toMatch(/reply nahi kar paa rahi/);
+  });
+
+  it("enforces the daily limit", async () => {
+    make(1);
+    await bot.handleUpdate(msg("one"));
+    await bot.handleUpdate(msg("two"));
+    expect(tg.sent.at(-1)!.text).toMatch(/daily message limit/);
+    expect(llm.calls).toHaveLength(1);
+  });
+
+  it("/delete removes the user and all their messages", async () => {
+    await bot.handleUpdate(msg("hello"));
+    await bot.handleUpdate(msg("/delete"));
+    expect(await prisma.user.count({ where: { telegramId: "111" } })).toBe(0);
+    expect(await prisma.message.count()).toBe(0);
+    expect(tg.sent.at(-1)!.text).toMatch(/delete ho gayi/);
+  });
+});
+
+describe("telegram webhook route", () => {
+  const secret = "webhook-secret-123456";
+  const handled: TelegramUpdate[] = [];
+  const app = createApp({
+    checkDb: async () => true,
+    telegram: { bot: { handleUpdate: async (u) => void handled.push(u) }, secret },
+  });
+
+  it("rejects requests without the secret token", async () => {
+    const res = await request(app).post(TELEGRAM_WEBHOOK_PATH).send(msg("hi"));
+    expect(res.status).toBe(401);
+    const wrong = await request(app).post(TELEGRAM_WEBHOOK_PATH).set("X-Telegram-Bot-Api-Secret-Token", "nope").send(msg("hi"));
+    expect(wrong.status).toBe(401);
+    expect(handled).toHaveLength(0);
+  });
+
+  it("accepts with the secret and hands the update to the bot", async () => {
+    const res = await request(app).post(TELEGRAM_WEBHOOK_PATH).set("X-Telegram-Bot-Api-Secret-Token", secret).send(msg("hi"));
+    expect(res.status).toBe(200);
+    expect(handled).toHaveLength(1);
+  });
+
+  it("is not exposed when no bot is configured", async () => {
+    const plain = createApp({ checkDb: async () => true });
+    expect((await request(plain).post(TELEGRAM_WEBHOOK_PATH).send({})).status).toBe(404);
+  });
+});

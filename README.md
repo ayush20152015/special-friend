@@ -83,6 +83,23 @@ Free-plan limits:
   could still make many accounts. Watch usage in Google AI Studio, and add email verification or invites if needed.
 - There is no password reset or email verification yet.
 
+## Telegram bot
+
+The same character also chats on Telegram. Telegram users get their own accounts automatically, linked by
+Telegram ID, and share the website's chat service: same prompt, history, daily limit and LLM.
+
+Setup:
+
+1. In Telegram, message **@BotFather** and send `/newbot`. Pick a name and username, then copy the **token**.
+2. Optionally use `/setuserpic` to give the bot Aanya's avatar (`apps/mobile/assets/avatar.jpg`), and
+   `/setcommands` to add: `start - say hi`, `help - commands`, `delete - delete my data`.
+3. On Render, open `special-friend-api`, go to **Environment**, set `TELEGRAM_BOT_TOKEN`, and save. It redeploys.
+4. On startup the server registers its webhook (`/telegram/webhook`) with Telegram. Look for
+   `[telegram] webhook registered` in the logs. Then open your bot in Telegram and press **Start**.
+
+Commands: `/start`, `/help`, and `/delete`, which erases the user's account and chat history.
+Only private chats are answered. Text only for now.
+
 ## Commands
 
 | Command | What it does |

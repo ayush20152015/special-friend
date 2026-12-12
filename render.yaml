@@ -31,6 +31,8 @@ services:
         generateValue: true # random signing secret for login tokens; never leaves Render
       - key: JWT_EXPIRES_IN
         value: 7d
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false # from @BotFather; you enter it in the Render dashboard. Leave empty to turn the bot off.
       - key: DAILY_MESSAGE_LIMIT
         value: "100" # per user, rolling 24h; protects Gemini spend now that sign-up is open
 

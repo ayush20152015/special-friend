@@ -1,0 +1,90 @@
+{
+  "manifest_version": 1,
+  "policy": "A source may be used for COMMERCIAL training only if verified=true, commercial_use=\"allowed\", and its labels are original or human_reviewed. Unverified sources may be used for research runs only. eval_only sources are never trained on.",
+  "sources": [
+    {
+      "id": "sf_seed_v1",
+      "name": "Special Friend seed set v1",
+      "origin": "Written in this repository (ml/data/seed/seed_v1.jsonl) for The Special Friend",
+      "version": "v1 (2026-12-12)",
+      "license": "Project-owned",
+      "attribution": "None required",
+      "commercial_use": "allowed",
+      "verified": true,
+      "verified_by": "repository owner (text written for this project)",
+      "role": "train",
+      "label_provenance": "llm_proposed",
+      "notes": "Messages and labels were drafted by Claude (LLM) and have NOT been human-reviewed. Usable for research runs; blocked from commercial training until a reviewer marks records human_reviewed."
+    },
+    {
+      "id": "sf_hinglish_heldout_v1",
+      "name": "Special Friend held-out Hinglish/Hindi evaluation set v1",
+      "origin": "Written in this repository (ml/data/heldout/hinglish_heldout_v1.jsonl), separately from the seed set",
+      "version": "v1 (2026-12-12)",
+      "license": "Project-owned",
+      "attribution": "None required",
+      "commercial_use": "allowed",
+      "verified": true,
+      "verified_by": "repository owner (text written for this project)",
+      "role": "eval_only",
+      "label_provenance": "llm_proposed",
+      "notes": "Never used for training, threshold tuning, calibration or annotation-prompt tuning. Labels pending human review."
+    },
+    {
+      "id": "persona_chat",
+      "name": "PersonaChat",
+      "origin": "Zhang et al. 2018, arXiv:1801.07243; distributed via ParlAI (github.com/facebookresearch/ParlAI)",
+      "version": "UNVERIFIED",
+      "license": "UNVERIFIED",
+      "attribution": "UNVERIFIED",
+      "commercial_use": "unknown",
+      "verified": false,
+      "verified_by": null,
+      "role": "train",
+      "label_provenance": "original",
+      "notes": "Not downloaded or imported. Before use: confirm the exact release, its licence and attribution terms from the original distribution (mirrors may differ). Contains personas only, not emotion/intent labels: imported records must mask every label it does not contain."
+    },
+    {
+      "id": "blended_skill_talk",
+      "name": "Blended Skill Talk",
+      "origin": "Smith et al. 2020, arXiv:2004.08449; distributed via ParlAI",
+      "version": "UNVERIFIED",
+      "license": "UNVERIFIED",
+      "attribution": "UNVERIFIED",
+      "commercial_use": "unknown",
+      "verified": false,
+      "verified_by": null,
+      "role": "train",
+      "label_provenance": "original",
+      "notes": "Not downloaded or imported. Verify licence and the licences of the datasets it blends. Any emotion label derived from its EmpatheticDialogues context must be stored as label_provenance=derived."
+    },
+    {
+      "id": "soda",
+      "name": "SODA",
+      "origin": "Kim et al. 2022, arXiv:2212.10465; dataset card at huggingface.co/datasets/allenai/soda",
+      "version": "UNVERIFIED",
+      "license": "UNVERIFIED",
+      "attribution": "UNVERIFIED",
+      "commercial_use": "unknown",
+      "verified": false,
+      "verified_by": null,
+      "role": "train",
+      "label_provenance": "original",
+      "notes": "Not downloaded or imported. Machine-generated dialogues: check the licence and the generating model's terms. Has no emotion/intent labels of ours: all must be masked or annotated."
+    }
+  ],
+  "encoders": [
+    {
+      "id": "FacebookAI/xlm-roberta-base",
+      "revision": "e73636d4f797dec63c3081bb6ed5c7b0bb3f2089",
+      "license": "MIT (Hugging Face model card metadata, checked 2026-12-12)",
+      "weights": "model.safetensors"
+    },
+    {
+      "id": "google/muril-base-cased",
+      "revision": "afd9f36c7923d54e97903922ff1b260d091d202f",
+      "license": "Apache-2.0 (Hugging Face model card metadata, checked 2026-12-12)",
+      "weights": "pytorch_model.bin (no safetensors published; loaded with weights_only=True)"
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "model_version": "behaviour-tiny-test",
+  "encoder": "tiny",
+  "max_length": 64,
+  "proj_dim": 16,
+  "batch_size": 16,
+  "epochs": 3,
+  "patience": 3,
+  "head_lr": 0.01,
+  "seed": 7
+}

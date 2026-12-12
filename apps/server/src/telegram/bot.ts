@@ -1,3 +1,5 @@
+import type { FEEDBACK_KINDS } from "@sf/shared";
+type FeedbackKind = (typeof FEEDBACK_KINDS)[number];
 import type { PrismaClient, User } from "@prisma/client";
 import { MAX_MESSAGE_LENGTH, MEMORY_MAX_LENGTH, TimeOfDay, type Preferences } from "@sf/shared";
 import { characterProfile } from "../character/profile.js";
@@ -35,6 +37,7 @@ export const BOT_COMMANDS = [
   { command: "forget", description: "Delete a memory: /forget 2 or /forget all" },
   { command: "suggestions", description: "Things she thinks she learned; keep or discard" },
   { command: "personalization", description: "Let her suggest memories from chats: on or off" },
+  { command: "style", description: "Reply style: /style shorter, longer, more playful, language hinglish..." },
   { command: "relationship", description: "Where things stand between you" },
   { command: "slow_down", description: "Take things one step slower" },
   { command: "reset_relationship", description: "Start over from getting to know each other" },
@@ -107,6 +110,26 @@ export function telegramBot(deps: { prisma: PrismaClient; chat: ChatService; pre
   }
 
   /** Returns the reply text for a command, or null if it isn't one we know. */
+  /** /style: view or change reply style. Every change is a user-confirmed profile update. */
+  async function styleCommand(arg: string, user: User): Promise<string> {
+    const a = arg.toLowerCase().replace(/\s+/g, " ").trim();
+    const p = await chat.profiles.get(user.id);
+    const show = (pr: typeof p.preferences) =>
+      `Language: ${pr.language}\nLength: ${pr.responseLength}\nHumour: ${pr.humour < 0.35 ? "low" : pr.humour > 0.65 ? "high" : "medium"}\nRomance: ${pr.romance}`;
+    const feedback: Record<string, FeedbackKind> = {
+      shorter: "too_long", longer: "too_short", "more playful": "more_playful", "less playful": "less_playful",
+      "more romantic": "more_romantic", "less romantic": "less_romantic",
+    };
+    let updated;
+    if (feedback[a]) updated = (await chat.profiles.feedback(user.id, { kind: feedback[a]! })).profile;
+    else if (/^language (auto|english|hinglish|hindi)$/.test(a)) updated = await chat.profiles.update(user.id, { language: a.split(" ")[1] as never }, "telegram_command");
+    else if (/^romance (off|subtle|normal)$/.test(a)) updated = await chat.profiles.update(user.id, { romance: a.split(" ")[1] as never }, "telegram_command");
+    else if (/^length (short|medium|long)$/.test(a)) updated = await chat.profiles.update(user.id, { responseLength: a.split(" ")[1] as never }, "telegram_command");
+    else if (a) return "Try: /style shorter, longer, more playful, less playful, more romantic, less romantic, language english|hinglish|hindi|auto, length short|medium|long, romance off|subtle|normal";
+    if (!updated) return `Your reply style:\n${show(p.preferences)}\n\nChange it with e.g. /style shorter or /style language hinglish`;
+    return `Done 🙂 Reply style now:\n${show(updated.preferences)}`;
+  }
+
   async function command(cmd: string, arg: string, user: User): Promise<string | null> {
     const setTime = async (field: "morningTime" | "nightTime", label: string) => {
       if (/^off$/i.test(arg)) {
@@ -193,6 +216,8 @@ export function telegramBot(deps: { prisma: PrismaClient; chat: ChatService; pre
         await chat.memories.remove(user.id, list[idx - 1]!.id);
         return `Forgot: "${list[idx - 1]!.text}"`;
       }
+      case "/style":
+        return styleCommand(arg, user);
       case "/personalization": {
         if (!/^(on|off)$/i.test(arg)) {
           return (

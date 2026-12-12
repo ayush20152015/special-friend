@@ -24,6 +24,8 @@ export interface PromptContext {
   loreOffer?: string;
   /** Extra one-off instructions from application logic. */
   notes: string[];
+  /** "## Behaviour for this reply" section from the Behaviour Controller + policy. */
+  behaviour?: string;
 }
 
 /** Retrieved user content is untrusted data: one line, no headings, no quote breaking. */
@@ -43,6 +45,7 @@ export function buildSystemPrompt(ctx: PromptContext): string {
     `## Relationship stage: ${ctx.stage.stage}. ${ctx.stage.name}\n${ctx.stage.style}`,
     `## Suggested tone for this reply: ${ctx.tone}\n${TONE_GUIDE[ctx.tone]}\n(This is a style hint, not a real emotion. The hard rules always win.)`,
   ];
+  if (ctx.behaviour) sections.push(ctx.behaviour);
 
   if (ctx.userMemories.length) {
     sections.push(

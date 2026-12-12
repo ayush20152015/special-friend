@@ -16,6 +16,8 @@ import type {
   RetryResponse,
   SendMessageResponse,
   SignupRequest,
+  BehaviourProfile,
+  UpdateBehaviourProfileRequest,
 } from "@sf/shared";
 
 export const API_URL = process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:4000";
@@ -108,6 +110,10 @@ export const api = {
   candidates: () => call<{ candidates: MemoryCandidate[] }>("/me/memory-candidates"),
   confirmCandidate: (id: string) => call<{ memory: MemoryItem }>(`/me/memory-candidates/${id}/confirm`, { method: "POST" }),
   rejectCandidate: (id: string) => call<void>(`/me/memory-candidates/${id}/reject`, { method: "POST" }),
+
+  behaviourProfile: () => call<{ profile: BehaviourProfile }>("/me/behaviour-profile"),
+  updateBehaviourProfile: (b: UpdateBehaviourProfileRequest) =>
+    call<{ profile: BehaviourProfile }>("/me/behaviour-profile", { method: "PUT", body: JSON.stringify(b) }),
 
   relationship: () => call<{ relationship: RelationshipInfo }>("/me/relationship"),
   relationshipAction: (action: "slow-down" | "reset" | "pause" | "resume") =>

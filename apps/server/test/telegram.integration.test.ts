@@ -172,6 +172,21 @@ describe("telegram bot", () => {
     await expect(bot.handleUpdate(msg("hi"))).resolves.toBeUndefined();
   });
 
+  it("/style shows and changes the reply style", async () => {
+    await bot.handleUpdate(msg("/style"));
+    expect(tg.sent.at(-1)!.text).toMatch(/Language: auto/);
+    await bot.handleUpdate(msg("/style language hinglish"));
+    expect(tg.sent.at(-1)!.text).toMatch(/Language: hinglish/);
+    await bot.handleUpdate(msg("/style shorter"));
+    expect(tg.sent.at(-1)!.text).toMatch(/Length: short/);
+    await bot.handleUpdate(msg("/style romance off"));
+    const p = await prisma.userBehaviorProfile.findFirstOrThrow();
+    expect(p.version).toBe(3);
+    expect(p.preferences).toMatchObject({ language: "hinglish", responseLength: "short", romance: "off" });
+    await bot.handleUpdate(msg("/style banana"));
+    expect(tg.sent.at(-1)!.text).toMatch(/Try: \/style/);
+  });
+
   it("unknown commands get a hint", async () => {
     await bot.handleUpdate(msg("/dance"));
     expect(tg.sent.at(-1)!.text).toMatch(/\/help/);

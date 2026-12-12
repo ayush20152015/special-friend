@@ -12,6 +12,8 @@ import { analyzeMessage } from "../relationship/signals.js";
 import { noCache, type Cache, type CachedMessage } from "../cache/cache.js";
 import type { EmbeddingProvider } from "../embeddings/types.js";
 import { assembleContext, type ContextDeps } from "./context.js";
+import { rulesBehaviour, type BehaviourController } from "../behaviour/controller.js";
+import { behaviourProfileService } from "../behaviour/profile.js";
 import { cleanReply, recentTurns } from "./prompt.js";
 
 export const toChatMessage = (m: Message): ChatMessage => ({
@@ -35,6 +37,8 @@ export interface ChatDeps {
   cache?: Cache;
   /** Semantic retrieval; null/undefined = keyword retrieval only. */
   embedder?: EmbeddingProvider | null;
+  /** Behaviour Controller; defaults to the rules controller. */
+  behaviour?: BehaviourController;
 }
 
 const BUSY = "She couldn't reply right now. Please try again.";
@@ -56,7 +60,9 @@ export function chatService(deps: ChatDeps) {
   const candidates = candidateService(prisma, memories, clock);
   const events = relationshipMemory(prisma);
   const relationship = relationshipService(prisma, events);
-  const contextDeps: ContextDeps = { prisma, memories, events, relationship, rng };
+  const behaviour = deps.behaviour ?? rulesBehaviour();
+  const profiles = behaviourProfileService(prisma, cache, clock);
+  const contextDeps: ContextDeps = { prisma, memories, events, relationship, rng, behaviour, profiles };
 
   // Background work (summaries). Tracked so tests and shutdown can wait for it.
   const pending = new Set<Promise<unknown>>();
@@ -114,8 +120,17 @@ export function chatService(deps: ChatDeps) {
       throw new HttpError(409, "nothing_to_reply", "The last message already has a reply");
     }
     const now = clock();
-    const ctx = await assembleContext(contextDeps, { user: convo.user, ...turn, now });
+    const ctx = await assembleContext(contextDeps, {
+      user: convo.user,
+      ...turn,
+      now,
+      context: turns.slice(-7).map((t) => ({ role: t.role as "user" | "assistant", content: t.content })),
+    });
     console.info(`[mood] tone=${ctx.tone} reason="${ctx.moodReason}"${ctx.offeredLoreId ? ` lore=${ctx.offeredLoreId}` : ""}`);
+    if (ctx.behaviour) {
+      const b = ctx.behaviour;
+      console.info(`[behaviour] controller=${b.controller} model=${b.signals.model_version} intent=${b.signals.response_intent} fallback=${b.signals.fallback} applied=${b.applied.join(",") || "-"}`);
+    }
 
     const started = Date.now();
     let result;
@@ -134,6 +149,19 @@ export function chatService(deps: ChatDeps) {
       role: "assistant",
       content: text,
       providerModel: result.model,
+      ...(ctx.behaviour
+        ? {
+            behaviour: {
+              model_version: ctx.behaviour.signals.model_version,
+              controller: ctx.behaviour.controller,
+              response_intent: ctx.behaviour.signals.response_intent,
+              confidence: ctx.behaviour.signals.confidence,
+              fallback: ctx.behaviour.signals.fallback,
+              applied: ctx.behaviour.applied,
+              profile_version: ctx.behaviour.profileVersion,
+            },
+          }
+        : {}),
     });
     await prisma.conversation.update({ where: { id: convo.id }, data: { updatedAt: now } });
 
@@ -170,6 +198,8 @@ export function chatService(deps: ChatDeps) {
     events,
     relationship,
     contextDeps,
+    profiles,
+    behaviour,
     cache,
     /** Resolves when background work (summaries) has finished. */
     idle: () => Promise.all([...pending]),

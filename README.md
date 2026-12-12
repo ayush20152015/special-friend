@@ -15,7 +15,11 @@ packages/shared  API contracts (zod schemas + types) used by both
 
 - [x] M0 — foundation: health endpoint, validation/error handling, full schema + initial migration, chat screen shell
 - [x] M1 — text chat: dev auth, conversation endpoints, LLM provider layer (mock + Gemini), prompt assembly, retries
-- [ ] M2 — character lore + user memory · [ ] M3 — relationship/mood engine · [ ] M4 — notifications
+- [x] Website (Expo web on Render), email/password accounts with JWT, Telegram bot
+- [x] M2 — character lore canon, user memory (with review/correct/delete), relationship memory and summaries
+- [x] M3 — relationship stages, mood policy, hybrid lore reveals
+- [x] M4 — good morning / good night / check-ins on Telegram, with timezone, quiet hours, caps and opt-out
+- [ ] Next: push notifications for the mobile app (FCM), vector memory search when needed
 
 ## Setup
 
@@ -57,6 +61,52 @@ on every `/conversations` request. Each user can send `DAILY_MESSAGE_LIMIT` mess
 | `GET /conversations/:id/messages` | History |
 | `POST /conversations/:id/messages` `{content}` | Send; returns `{userMessage, reply}`. If the AI fails: 502/503/504, user message kept |
 | `POST /conversations/:id/retry` | Ask for a reply to the last unanswered message |
+| `DELETE /auth/me` | Delete the account and everything linked to it |
+| `GET` / `PUT /me/preferences` | Timezone, greeting times, check-ins, quiet hours, daily cap |
+| `GET` / `POST /me/memories` `{text}` | List / add things she remembers about you |
+| `PATCH` / `DELETE /me/memories/:id`, `DELETE /me/memories` | Correct, delete one, delete all |
+| `GET /me/relationship` | Current stage and a plain explanation |
+| `POST /me/relationship/slow-down` \| `reset` \| `pause` \| `resume` | Relationship controls |
+
+## How she works
+
+Every reply is built from separate sources (`apps/server/src/chat/context.ts`):
+
+- **Character lore** (`src/character/lore.ts`): her fixed fictional backstory, each fact tagged with topics,
+  a sensitivity level and the stage it unlocks at. She shares it gradually: a fact comes up when the topic
+  is relevant (with a short cooldown), or rarely at random (about 1 in 8 eligible turns, at most every
+  few hours, never heavy content). Heavy memories only come up when the user raises a related topic, at
+  stage 3+. Reveals are recorded so she doesn't repeat herself and stays consistent. She never invents
+  biography that isn't in the canon.
+- **User memory** (`src/memory/userMemory.ts`): only facts the user explicitly asks her to remember
+  ("remember that…", "yaad rakhna ki…", `/remember`, or the website's Settings). Never inferred. Passwords,
+  OTPs, PINs, ID and card numbers are refused. Users can review, correct and delete them.
+- **Relationship memory** (`src/memory/relationshipMemory.ts`): milestones (stage changes, pauses,
+  resets, each with a reason) and a short summary of every ~30 messages, so older context survives.
+- **Relationship stage** (`src/relationship/`): 4 stages (getting to know each other → growing closer →
+  emotional bonding → established). They advance from meaningful and personal conversations spread over
+  days: only 10 exchanges count per day and each stage needs a minimum number of days, so message volume
+  can't unlock anything. Nothing is paywalled and there are no streaks. Asking her to slow down pauses
+  progress automatically; users can also slow down, pause or reset.
+- **Mood** (`src/relationship/mood.ts`): a tone hint for the reply (concerned, happy, shy, playful,
+  playfully annoyed after a long gap with an apology, sleepy late at night…), with the reason logged.
+  It's a style hint only and never overrides the safety rules.
+
+## Good morning / good night
+
+On Telegram she sends a good-morning (default 08:30) and good-night (default 22:30) message in the
+user's timezone (default Asia/Kolkata), plus at most one light check-in a day for recently active users.
+
+- Quiet hours (default 23:30–07:30) block everything. Max 3 app-initiated messages per day.
+- She never sends more than 2 in a row without hearing back, and never guilt-trips about replies.
+- Each message has an idempotency key (user + type + local date) stored before sending, so restarts or
+  overlapping runs can't double-send. If a user blocks the bot, messages switch off.
+- Messages are written by the LLM using recent conversation; if that fails, a safe template is sent.
+- The scheduler runs inside the API every minute. The `Wake scheduler` GitHub Action pings the free
+  Render instance every 10 minutes so it doesn't sleep through the morning.
+
+Telegram users control it with `/settings`, `/morning 08:30|off`, `/night 22:30|off`,
+`/quiet 23:30-07:30|off`, `/timezone Asia/Kolkata`, `/checkins on|off`, `/pause` and `/resume`.
 
 ## Deploying to Render
 
@@ -91,13 +141,15 @@ Telegram ID, and share the website's chat service: same prompt, history, daily l
 Setup:
 
 1. In Telegram, message **@BotFather** and send `/newbot`. Pick a name and username, then copy the **token**.
-2. Optionally use `/setuserpic` to give the bot Aanya's avatar (`apps/mobile/assets/avatar.jpg`), and
-   `/setcommands` to add: `start - say hi`, `help - commands`, `delete - delete my data`.
+2. Optionally use `/setuserpic` to give the bot Aanya's avatar (`apps/mobile/assets/avatar.jpg`).
+   The command menu is registered automatically on startup.
 3. On Render, open `special-friend-api`, go to **Environment**, set `TELEGRAM_BOT_TOKEN`, and save. It redeploys.
 4. On startup the server registers its webhook (`/telegram/webhook`) with Telegram. Look for
    `[telegram] webhook registered` in the logs. Then open your bot in Telegram and press **Start**.
 
-Commands: `/start`, `/help`, and `/delete`, which erases the user's account and chat history.
+Commands: `/start`, `/help`, the greeting settings above, `/memories`, `/remember <text>`,
+`/forget <n>|all`, `/relationship`, `/slow_down`, `/pause_progress`, `/resume_progress`,
+`/reset_relationship`, and `/delete`, which erases the user's account and all their data.
 Only private chats are answered. Text only for now.
 
 ## Commands
@@ -106,6 +158,7 @@ Only private chats are answered. Text only for now.
 |---|---|
 | `npm test` | Server unit and integration tests (needs `npm run db:up`; uses a separate `test` schema) |
 | `npm run typecheck` | TypeScript across all workspaces |
+| `npm run eval -w @sf/server` | Behaviour evals against the real LLM (needs `LLM_PROVIDER=gemini` and a key in `.env`; add a filter like `-- safety`) |
 | `npm run migrate` | Create/apply dev migrations |
 | `npm run migrate:deploy -w @sf/server` | Apply migrations in production (never `db push`) |
 | `npm run db:down` | Stop Postgres |

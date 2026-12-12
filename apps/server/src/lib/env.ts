@@ -15,6 +15,7 @@ const EnvSchema = z.object({
   /** Public https URL of this server, for registering the Telegram webhook. Render sets RENDER_EXTERNAL_URL. */
   PUBLIC_URL: z.string().url().optional(),
   RENDER_EXTERNAL_URL: z.string().url().optional(),
+  SCHEDULER_INTERVAL_MS: z.coerce.number().int().min(10_000).default(60_000),
   DAILY_MESSAGE_LIMIT: z.coerce.number().int().positive().default(100),
   HISTORY_TURNS: z.coerce.number().int().positive().max(50).default(20),
 });

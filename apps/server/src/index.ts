@@ -5,18 +5,21 @@ import { loadEnv } from "./lib/env.js";
 import { authService } from "./auth/service.js";
 import { requireAuth } from "./auth/middleware.js";
 import { createProvider } from "./llm/index.js";
-import { chatService, ensureCharacter } from "./chat/service.js";
+import { chatService } from "./chat/service.js";
+import { seedCharacter } from "./character/seed.js";
+import { preferencesService } from "./proactive/preferences.js";
+import { proactiveScheduler } from "./proactive/scheduler.js";
 import { TelegramClient } from "./telegram/client.js";
-import { telegramBot } from "./telegram/bot.js";
+import { BOT_COMMANDS, telegramBot, telegramChannel } from "./telegram/bot.js";
 import { TELEGRAM_WEBHOOK_PATH } from "./routes/telegram.js";
 
 const env = loadEnv();
 const llm = createProvider(env);
-await ensureCharacter(prisma);
+await seedCharacter(prisma);
 
 const jwtCfg = { secret: env.JWT_SECRET, expiresIn: env.JWT_EXPIRES_IN };
-
 const chat = chatService({ prisma, llm, historyTurns: env.HISTORY_TURNS, dailyMessageLimit: env.DAILY_MESSAGE_LIMIT });
+const prefs = preferencesService(prisma);
 
 // Telegram bot: on when TELEGRAM_BOT_TOKEN is set. The webhook secret defaults to a hash of the token
 // (Telegram only allows A-Z a-z 0-9 _ - in it, so a hex digest fits).
@@ -31,29 +34,36 @@ const tg = env.TELEGRAM_BOT_TOKEN
 
 const app = createApp({
   checkDb,
-  api: {
-    auth: authService(prisma, jwtCfg),
-    chat,
-    requireAuth: requireAuth(prisma, jwtCfg),
-  },
-  telegram: tg ? { bot: telegramBot({ prisma, chat, api: tg.client }), secret: tg.secret } : undefined,
+  api: { auth: authService(prisma, jwtCfg), chat, prefs, requireAuth: requireAuth(prisma, jwtCfg) },
+  telegram: tg ? { bot: telegramBot({ prisma, chat, prefs, api: tg.client }), secret: tg.secret } : undefined,
 });
 
 const server = app.listen(env.PORT, () => {
   console.log(`[server] listening on http://localhost:${env.PORT} (llm=${llm.name}, telegram=${tg ? "on" : "off"})`);
 });
 
-// Point Telegram at this server on every boot (idempotent).
-const publicUrl = env.PUBLIC_URL ?? env.RENDER_EXTERNAL_URL;
-if (tg && publicUrl) {
-  tg.client
-    .setWebhook(`${publicUrl.replace(/\/$/, "")}${TELEGRAM_WEBHOOK_PATH}`, tg.secret)
-    .then(() => console.log("[telegram] webhook registered"))
-    .catch((err) => console.error("[telegram] webhook registration failed:", err.message));
+let stopScheduler: (() => void) | null = null;
+if (tg) {
+  // Point Telegram at this server on every boot (idempotent) and publish the command menu.
+  const publicUrl = env.PUBLIC_URL ?? env.RENDER_EXTERNAL_URL;
+  if (publicUrl) {
+    tg.client
+      .setWebhook(`${publicUrl.replace(/\/$/, "")}${TELEGRAM_WEBHOOK_PATH}`, tg.secret)
+      .then(() => console.log("[telegram] webhook registered"))
+      .catch((err) => console.error("[telegram] webhook registration failed:", err.message));
+  }
+  tg.client.setMyCommands(BOT_COMMANDS).catch((err) => console.error("[telegram] setMyCommands failed:", err.message));
+
+  // Good morning / good night / check-ins. Runs every minute while the server is awake; a scheduled
+  // GitHub Action wakes the free Render instance regularly (see .github/workflows/wake-scheduler.yml).
+  stopScheduler = proactiveScheduler({ prisma, chat, llm, channel: telegramChannel(tg.client) }).start(env.SCHEDULER_INTERVAL_MS);
+  console.log("[scheduler] started");
 }
 
 async function shutdown() {
+  stopScheduler?.();
   server.close();
+  await chat.idle();
   await prisma.$disconnect();
   process.exit(0);
 }

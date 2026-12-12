@@ -88,3 +88,70 @@ export type AuthResponse = z.infer<typeof AuthResponse>;
 
 export const MeResponse = z.object({ user: PublicUser });
 export type MeResponse = z.infer<typeof MeResponse>;
+
+// ---------- Settings: notifications, quiet hours, timezone ----------
+
+/** "HH:MM" in 24-hour time. */
+export const TimeOfDay = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use 24-hour HH:MM, e.g. 08:30");
+
+export const NotificationPrefs = z.object({
+  /** Master switch for every app-initiated message (/pause, /resume). */
+  enabled: z.boolean().default(true),
+  morningTime: TimeOfDay.nullable().default("08:30"),
+  nightTime: TimeOfDay.nullable().default("22:30"),
+  checkIns: z.boolean().default(true),
+  /** Max app-initiated messages per local day. */
+  maxPerDay: z.number().int().min(0).max(5).default(3),
+  /** May proactive messages refer to recent conversation? Otherwise a generic message is used. */
+  useContext: z.boolean().default(true),
+});
+export type NotificationPrefs = z.infer<typeof NotificationPrefs>;
+
+export const QuietHours = z.object({ start: TimeOfDay, end: TimeOfDay }).nullable();
+export type QuietHours = z.infer<typeof QuietHours>;
+export const DEFAULT_QUIET_HOURS = { start: "23:30", end: "07:30" } as const;
+export const DEFAULT_TIMEZONE = "Asia/Kolkata";
+
+export const Preferences = z.object({
+  timezone: z.string(),
+  notifications: NotificationPrefs,
+  quietHours: QuietHours,
+});
+export type Preferences = z.infer<typeof Preferences>;
+
+export const UpdatePreferencesRequest = z.object({
+  timezone: z.string().min(1).max(64).optional(),
+  notifications: NotificationPrefs.partial().optional(),
+  quietHours: QuietHours.optional(),
+});
+export type UpdatePreferencesRequest = z.infer<typeof UpdatePreferencesRequest>;
+
+// ---------- User memories (facts the user asked her to remember) ----------
+
+export const MEMORY_MAX_LENGTH = 300;
+
+export const MemoryItem = z.object({
+  id: z.string(),
+  text: z.string(),
+  category: z.string(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+export type MemoryItem = z.infer<typeof MemoryItem>;
+
+export const MemoryWrite = z.object({ text: z.string().trim().min(2).max(MEMORY_MAX_LENGTH) });
+export type MemoryWrite = z.infer<typeof MemoryWrite>;
+
+export const MemoriesResponse = z.object({ memories: z.array(MemoryItem) });
+export type MemoriesResponse = z.infer<typeof MemoriesResponse>;
+
+// ---------- Relationship ----------
+
+export const RelationshipInfo = z.object({
+  stage: z.number().int(),
+  stageName: z.string(),
+  totalStages: z.number().int(),
+  paused: z.boolean(),
+  explanation: z.string(),
+});
+export type RelationshipInfo = z.infer<typeof RelationshipInfo>;

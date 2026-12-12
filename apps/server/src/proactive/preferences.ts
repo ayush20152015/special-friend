@@ -1,0 +1,54 @@
+import type { PrismaClient, User } from "@prisma/client";
+import {
+  DEFAULT_QUIET_HOURS,
+  DEFAULT_TIMEZONE,
+  NotificationPrefs,
+  QuietHours,
+  type Preferences,
+  type UpdatePreferencesRequest,
+} from "@sf/shared";
+import { HttpError } from "../lib/errors.js";
+import { isValidTimezone } from "../lib/time.js";
+
+/**
+ * Reads the JSON columns users.notification_preferences / users.quiet_hours with defaults.
+ * quiet_hours stores {start,end}, {off:true}, or {} (= default).
+ */
+export function readPreferences(user: Pick<User, "timezone" | "notificationPreferences" | "quietHours">): Preferences {
+  const notifications = NotificationPrefs.parse(
+    user.notificationPreferences && typeof user.notificationPreferences === "object" ? user.notificationPreferences : {},
+  );
+  const raw = (user.quietHours ?? {}) as Record<string, unknown>;
+  const quietHours = raw.off ? null : QuietHours.safeParse(raw).data ?? { ...DEFAULT_QUIET_HOURS };
+  const timezone = isValidTimezone(user.timezone) ? user.timezone : DEFAULT_TIMEZONE;
+  return { timezone, notifications, quietHours };
+}
+
+export function preferencesService(prisma: PrismaClient) {
+  return {
+    async get(userId: string): Promise<Preferences> {
+      return readPreferences(await prisma.user.findUniqueOrThrow({ where: { id: userId } }));
+    },
+
+    async update(userId: string, patch: UpdatePreferencesRequest): Promise<Preferences> {
+      const user = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
+      const current = readPreferences(user);
+      if (patch.timezone !== undefined && !isValidTimezone(patch.timezone)) {
+        throw new HttpError(400, "invalid_timezone", "Unknown timezone. Use a name like Asia/Kolkata or Europe/London.");
+      }
+      const notifications = NotificationPrefs.parse({ ...current.notifications, ...patch.notifications });
+      const quietHours = patch.quietHours === undefined ? current.quietHours : patch.quietHours;
+      const saved = await prisma.user.update({
+        where: { id: userId },
+        data: {
+          timezone: patch.timezone ?? current.timezone,
+          notificationPreferences: notifications,
+          quietHours: quietHours ? quietHours : { off: true },
+        },
+      });
+      return readPreferences(saved);
+    },
+  };
+}
+
+export type PreferencesService = ReturnType<typeof preferencesService>;

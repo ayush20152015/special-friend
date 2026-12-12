@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "server-mock",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": ["-c", "LLM_PROVIDER=mock npm run dev:server"],
+      "port": 4000
+    },
+    {
+      "name": "web",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": ["-c", "cd apps/mobile && EXPO_PUBLIC_API_URL=http://localhost:4000 npx expo start --web --port 8081"],
+      "port": 8081
+    }
+  ]
+}

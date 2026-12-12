@@ -5,7 +5,12 @@ import type {
   HealthResponse,
   LoginRequest,
   MeResponse,
+  MemoriesResponse,
+  MemoryItem,
   MessagesResponse,
+  Preferences,
+  RelationshipInfo,
+  UpdatePreferencesRequest,
   PublicUser,
   RetryResponse,
   SendMessageResponse,
@@ -58,7 +63,8 @@ async function call<T>(path: string, init: RequestInit = {}, timeoutMs = 75_000)
   } finally {
     clearTimeout(timer);
   }
-  const body = await res.json().catch(() => null);
+  const body = res.status === 204 ? null : await res.json().catch(() => null);
+  if (res.status === 204) return undefined as T;
   if (!res.ok) {
     const err = (body as ApiError | null)?.error;
     throw new ApiRequestError(res.status, err?.code ?? "http_error", err?.message ?? `Request failed (${res.status})`, err?.details);
@@ -82,4 +88,23 @@ export const api = {
   send: (id: string, content: string) =>
     call<SendMessageResponse>(`/conversations/${id}/messages`, { method: "POST", body: JSON.stringify({ content }) }),
   retry: (id: string) => call<RetryResponse>(`/conversations/${id}/retry`, { method: "POST" }),
+  deleteAccount: async () => {
+    await call<void>("/auth/me", { method: "DELETE" });
+    setToken(null);
+  },
+
+  preferences: () => call<{ preferences: Preferences }>("/me/preferences"),
+  updatePreferences: (b: UpdatePreferencesRequest) =>
+    call<{ preferences: Preferences }>("/me/preferences", { method: "PUT", body: JSON.stringify(b) }),
+
+  memories: () => call<MemoriesResponse>("/me/memories"),
+  addMemory: (text: string) => call<{ memory: MemoryItem }>("/me/memories", { method: "POST", body: JSON.stringify({ text }) }),
+  editMemory: (id: string, text: string) =>
+    call<{ memory: MemoryItem }>(`/me/memories/${id}`, { method: "PATCH", body: JSON.stringify({ text }) }),
+  deleteMemory: (id: string) => call<void>(`/me/memories/${id}`, { method: "DELETE" }),
+  clearMemories: () => call<void>("/me/memories", { method: "DELETE" }),
+
+  relationship: () => call<{ relationship: RelationshipInfo }>("/me/relationship"),
+  relationshipAction: (action: "slow-down" | "reset" | "pause" | "resume") =>
+    call<{ relationship: RelationshipInfo }>(`/me/relationship/${action}`, { method: "POST" }),
 };

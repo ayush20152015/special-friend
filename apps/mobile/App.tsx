@@ -15,6 +15,7 @@ import { StatusBar } from "expo-status-bar";
 import { MAX_MESSAGE_LENGTH, type ChatMessage } from "@sf/shared";
 import { api, ApiRequestError, hasSession, logout } from "./src/api";
 import { AuthScreen } from "./src/AuthScreen";
+import { SettingsScreen } from "./src/SettingsScreen";
 import { Avatar } from "./src/Avatar";
 import { colors } from "./src/theme";
 
@@ -31,6 +32,7 @@ export default function App() {
   const [typing, setTyping] = useState(false);
   // Set when the user message was saved but the reply failed; offers a retry.
   const [replyError, setReplyError] = useState<string | null>(null);
+  const [showSettings, setShowSettings] = useState(false);
   const listRef = useRef<FlatList<ChatMessage>>(null);
 
   const start = useCallback(async () => {
@@ -67,6 +69,7 @@ export default function App() {
 
   const signOut = () => {
     logout();
+    setShowSettings(false);
     setConversationId(null);
     setMessages([]);
     setSignedIn(false);
@@ -132,14 +135,28 @@ export default function App() {
           <Text style={styles.title} accessibilityRole="header">{characterName}</Text>
         </View>
         {signedIn && (
-          <Pressable onPress={signOut} accessibilityRole="button" style={styles.signOut}>
-            <Text style={styles.signOutText}>Log out</Text>
-          </Pressable>
+          <View style={styles.headerActions}>
+            <Pressable onPress={() => setShowSettings((s) => !s)} accessibilityRole="button">
+              <Text style={styles.signOutText}>{showSettings ? "Chat" : "Settings"}</Text>
+            </Pressable>
+            <Pressable onPress={signOut} accessibilityRole="button">
+              <Text style={styles.signOutText}>Log out</Text>
+            </Pressable>
+          </View>
         )}
       </View>
 
       {!signedIn ? (
         <AuthScreen onAuthed={onAuthed} notice={authNotice} />
+      ) : showSettings ? (
+        <SettingsScreen
+          characterName={characterName}
+          onClose={() => setShowSettings(false)}
+          onAccountDeleted={() => {
+            signOut();
+            setAuthNotice("Your account was deleted.");
+          }}
+        />
       ) : load.kind === "loading" ? (
         <ActivityIndicator style={styles.flex} color={colors.accent} accessibilityLabel="Loading conversation" />
       ) : load.kind === "error" ? (
@@ -224,7 +241,7 @@ const styles = StyleSheet.create({
   root: { flex: 1, width: "100%", maxWidth: 720, backgroundColor: colors.bg },
   flex: { flex: 1 },
   center: { flexGrow: 1, alignItems: "center", justifyContent: "center", gap: 12, padding: 24 },
-  signOut: { position: "absolute", right: 16, top: 22 },
+  headerActions: { position: "absolute", right: 16, top: 22, flexDirection: "row", gap: 18 },
   signOutText: { color: colors.accent, fontWeight: "600" },
   header: { paddingHorizontal: 16, paddingVertical: 10, backgroundColor: colors.surface, borderBottomWidth: 1, borderColor: colors.border },
   headerRow: { flexDirection: "row", alignItems: "center", gap: 12 },

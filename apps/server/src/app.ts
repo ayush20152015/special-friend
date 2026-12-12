@@ -6,6 +6,8 @@ import { healthRouter } from "./routes/health.js";
 import { conversationsRouter } from "./routes/conversations.js";
 import { authRouter } from "./routes/auth.js";
 import { telegramRouter } from "./routes/telegram.js";
+import { meRouter } from "./routes/me.js";
+import type { PreferencesService } from "./proactive/preferences.js";
 import type { TelegramBot } from "./telegram/bot.js";
 import { errorHandler, notFound } from "./lib/errors.js";
 import type { ChatService } from "./chat/service.js";
@@ -17,9 +19,12 @@ export interface AppDeps {
   api?: {
     auth: AuthService;
     chat: ChatService;
+    prefs: PreferencesService;
     requireAuth: RequestHandler;
     /** Max signup/login attempts per IP per 15 minutes. */
     authAttemptsPer15Min?: number;
+    requestsPerMinute?: number;
+    llmRequestsPerMinute?: number;
   };
   /** Telegram webhook; omitted when no bot token is configured. */
   telegram?: { bot: TelegramBot; secret: string };
@@ -34,7 +39,7 @@ export function createApp(deps: AppDeps) {
   app.use(express.json({ limit: "16kb" }));
   // Before the per-IP limiter: all Telegram traffic arrives from Telegram's few IPs.
   if (deps.telegram) app.use(telegramRouter(deps.telegram.bot, deps.telegram.secret));
-  app.use(rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: "draft-7", legacyHeaders: false }));
+  app.use(rateLimit({ windowMs: 60_000, limit: deps.api?.requestsPerMinute ?? 120, standardHeaders: "draft-7", legacyHeaders: false }));
 
   app.use(healthRouter(deps.checkDb));
 
@@ -46,10 +51,11 @@ export function createApp(deps: AppDeps) {
     app.use(authRouter(auth, requireAuth));
 
     // Tighter limit on endpoints that cost LLM tokens.
-    const llmLimit = rateLimit({ windowMs: 60_000, limit: 20, standardHeaders: "draft-7", legacyHeaders: false });
+    const llmLimit = rateLimit({ windowMs: 60_000, limit: deps.api.llmRequestsPerMinute ?? 20, standardHeaders: "draft-7", legacyHeaders: false });
     app.use("/conversations/:id/messages", (req, res, next) => (req.method === "POST" ? llmLimit(req, res, next) : next()));
     app.use("/conversations/:id/retry", llmLimit);
     app.use("/conversations", requireAuth, conversationsRouter(chat));
+    app.use("/me", requireAuth, meRouter(chat, deps.api.prefs));
   }
 
   app.use(notFound);

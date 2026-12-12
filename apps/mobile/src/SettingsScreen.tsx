@@ -1,0 +1,270 @@
+import { useCallback, useEffect, useState } from "react";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { MEMORY_MAX_LENGTH, type MemoryItem, type Preferences, type RelationshipInfo } from "@sf/shared";
+import { api, ApiRequestError } from "./api";
+import { colors } from "./theme";
+
+const errMsg = (e: unknown) => (e instanceof ApiRequestError ? e.message : "Something went wrong");
+const deviceTimezone = () => {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone;
+  } catch {
+    return null;
+  }
+};
+
+/** Same rules in practice? Compares UTC offsets across a year, so aliases like Asia/Calcutta = Asia/Kolkata. */
+function sameZone(a: string, b: string) {
+  if (a === b) return true;
+  try {
+    const fmt = (tz: string, d: Date) => new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(d);
+    const year = new Date().getUTCFullYear();
+    return [0, 3, 6, 9].every((m) => {
+      const d = new Date(Date.UTC(year, m, 15, 12));
+      return fmt(a, d) === fmt(b, d);
+    });
+  } catch {
+    return false;
+  }
+}
+
+/** A button that asks for a second tap before doing something destructive (works on web and native). */
+function ConfirmButton({ label, confirmLabel, onConfirm, danger }: { label: string; confirmLabel: string; onConfirm: () => void; danger?: boolean }) {
+  const [armed, setArmed] = useState(false);
+  useEffect(() => {
+    if (!armed) return;
+    const t = setTimeout(() => setArmed(false), 4000);
+    return () => clearTimeout(t);
+  }, [armed]);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={() => (armed ? (setArmed(false), onConfirm()) : setArmed(true))}
+      style={[styles.smallButton, (danger || armed) && styles.dangerButton]}
+    >
+      <Text style={[styles.smallButtonText, (danger || armed) && styles.dangerText]}>{armed ? confirmLabel : label}</Text>
+    </Pressable>
+  );
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <View style={styles.section}>
+      <Text style={styles.sectionTitle} accessibilityRole="header">{title}</Text>
+      {children}
+    </View>
+  );
+}
+
+export function SettingsScreen({ characterName, onClose, onAccountDeleted }: { characterName: string; onClose: () => void; onAccountDeleted: () => void }) {
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [memories, setMemories] = useState<MemoryItem[]>([]);
+  const [relationship, setRelationship] = useState<RelationshipInfo | null>(null);
+  const [prefs, setPrefs] = useState<Preferences | null>(null);
+  const [newMemory, setNewMemory] = useState("");
+  const [editing, setEditing] = useState<{ id: string; text: string } | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const [m, r, p] = await Promise.all([api.memories(), api.relationship(), api.preferences()]);
+      setMemories(m.memories);
+      setRelationship(r.relationship);
+      setPrefs(p.preferences);
+    } catch (e) {
+      setError(errMsg(e));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const run = async (fn: () => Promise<void>, ok?: string) => {
+    setError(null);
+    setNotice(null);
+    try {
+      await fn();
+      if (ok) setNotice(ok);
+    } catch (e) {
+      setError(errMsg(e));
+    }
+  };
+
+  const addMemory = () =>
+    run(async () => {
+      const text = newMemory.trim();
+      if (text.length < 2) return;
+      const { memory } = await api.addMemory(text);
+      setMemories((m) => [...m.filter((x) => x.id !== memory.id), memory]);
+      setNewMemory("");
+    }, "Saved.");
+
+  const saveEdit = () =>
+    run(async () => {
+      if (!editing) return;
+      const { memory } = await api.editMemory(editing.id, editing.text.trim());
+      setMemories((m) => m.map((x) => (x.id === memory.id ? memory : x)));
+      setEditing(null);
+    }, "Updated.");
+
+  const relAction = (a: "slow-down" | "reset" | "pause" | "resume", ok: string) =>
+    run(async () => setRelationship((await api.relationshipAction(a)).relationship), ok);
+
+  const tz = deviceTimezone();
+
+  if (loading) return <ActivityIndicator style={{ flex: 1 }} color={colors.accent} accessibilityLabel="Loading settings" />;
+
+  return (
+    <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.container}>
+      <Pressable onPress={onClose} accessibilityRole="button" style={styles.back}>
+        <Text style={styles.link}>← Back to chat</Text>
+      </Pressable>
+      {error && <Text style={styles.error} accessibilityLiveRegion="polite">{error}</Text>}
+      {notice && <Text style={styles.notice} accessibilityLiveRegion="polite">{notice}</Text>}
+
+      <Section title="What she remembers about you">
+        <Text style={styles.help}>
+          Only things you ask her to remember (say "remember that…" in chat, or add one here). Review, correct or delete anytime.
+          Passwords, OTPs and ID numbers are never stored.
+        </Text>
+        {memories.length === 0 && <Text style={styles.muted}>Nothing yet.</Text>}
+        {memories.map((m) =>
+          editing?.id === m.id ? (
+            <View key={m.id} style={styles.row}>
+              <TextInput
+                style={[styles.input, { flex: 1 }]}
+                value={editing.text}
+                onChangeText={(text) => setEditing({ id: m.id, text })}
+                maxLength={MEMORY_MAX_LENGTH}
+                accessibilityLabel="Edit memory"
+                autoFocus
+              />
+              <Pressable style={styles.smallButton} onPress={saveEdit} accessibilityRole="button">
+                <Text style={styles.smallButtonText}>Save</Text>
+              </Pressable>
+              <Pressable style={styles.smallButton} onPress={() => setEditing(null)} accessibilityRole="button">
+                <Text style={styles.smallButtonText}>Cancel</Text>
+              </Pressable>
+            </View>
+          ) : (
+            <View key={m.id} style={styles.row}>
+              <Text style={styles.memory}>{m.text}</Text>
+              <Pressable style={styles.smallButton} onPress={() => setEditing({ id: m.id, text: m.text })} accessibilityRole="button" accessibilityLabel={`Edit ${m.text}`}>
+                <Text style={styles.smallButtonText}>Edit</Text>
+              </Pressable>
+              <Pressable
+                style={styles.smallButton}
+                onPress={() => run(async () => { await api.deleteMemory(m.id); setMemories((x) => x.filter((y) => y.id !== m.id)); })}
+                accessibilityRole="button"
+                accessibilityLabel={`Delete ${m.text}`}
+              >
+                <Text style={styles.smallButtonText}>Delete</Text>
+              </Pressable>
+            </View>
+          ),
+        )}
+        <View style={styles.row}>
+          <TextInput
+            style={[styles.input, { flex: 1 }]}
+            value={newMemory}
+            onChangeText={setNewMemory}
+            placeholder="e.g. My exam is on Friday"
+            placeholderTextColor={colors.textMuted}
+            maxLength={MEMORY_MAX_LENGTH}
+            onSubmitEditing={addMemory}
+            accessibilityLabel="New memory"
+          />
+          <Pressable style={[styles.smallButton, styles.primary]} onPress={addMemory} accessibilityRole="button">
+            <Text style={styles.primaryText}>Add</Text>
+          </Pressable>
+        </View>
+        {memories.length > 0 && (
+          <ConfirmButton
+            label="Forget everything"
+            confirmLabel="Tap again to delete all"
+            onConfirm={() => run(async () => { await api.clearMemories(); setMemories([]); }, "All memories deleted.")}
+          />
+        )}
+      </Section>
+
+      {relationship && (
+        <Section title={`You and ${characterName}`}>
+          <Text style={styles.body}>{relationship.explanation}</Text>
+          <View style={styles.rowWrap}>
+            {relationship.stage > 1 && (
+              <Pressable style={styles.smallButton} onPress={() => relAction("slow-down", "Taking it slower.")} accessibilityRole="button">
+                <Text style={styles.smallButtonText}>Slow down</Text>
+              </Pressable>
+            )}
+            <Pressable
+              style={styles.smallButton}
+              onPress={() => relAction(relationship.paused ? "resume" : "pause", relationship.paused ? "Resumed." : "Paused.")}
+              accessibilityRole="button"
+            >
+              <Text style={styles.smallButtonText}>{relationship.paused ? "Resume progress" : "Pause progress"}</Text>
+            </Pressable>
+            <ConfirmButton label="Start over" confirmLabel="Tap again to reset" onConfirm={() => relAction("reset", "Back to getting to know each other.")} />
+          </View>
+        </Section>
+      )}
+
+      {prefs && (
+        <Section title="Good morning & good night">
+          <Text style={styles.help}>
+            {characterName} sends good-morning and good-night messages (and an occasional check-in) on Telegram. Set the times there
+            with /settings. Never more than 2 in a row without hearing from you, and nothing during quiet hours
+            {prefs.quietHours ? ` (${prefs.quietHours.start}–${prefs.quietHours.end})` : ""}.
+          </Text>
+          <Text style={styles.body}>Timezone for this account: {prefs.timezone}</Text>
+          {tz && !sameZone(tz, prefs.timezone) && (
+            <Pressable
+              style={styles.smallButton}
+              onPress={() => run(async () => setPrefs((await api.updatePreferences({ timezone: tz })).preferences), "Timezone updated.")}
+              accessibilityRole="button"
+            >
+              <Text style={styles.smallButtonText}>Use this device's timezone ({tz})</Text>
+            </Pressable>
+          )}
+        </Section>
+      )}
+
+      <Section title="Account">
+        <Text style={styles.help}>{characterName} is an AI companion. Deleting your account removes your chats, memories and settings permanently.</Text>
+        <ConfirmButton
+          danger
+          label="Delete my account"
+          confirmLabel="Tap again to delete everything"
+          onConfirm={() => run(async () => { await api.deleteAccount(); onAccountDeleted(); })}
+        />
+      </Section>
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { padding: 16, gap: 16, paddingBottom: 48 },
+  back: { alignSelf: "flex-start" },
+  link: { color: colors.accent, fontWeight: "600", fontSize: 15 },
+  section: { backgroundColor: colors.surface, borderRadius: 14, padding: 14, gap: 10, borderWidth: 1, borderColor: colors.border },
+  sectionTitle: { color: colors.text, fontSize: 17, fontWeight: "700" },
+  help: { color: colors.textMuted, fontSize: 14, lineHeight: 20 },
+  body: { color: colors.text, fontSize: 15, lineHeight: 21 },
+  muted: { color: colors.textMuted, fontStyle: "italic" },
+  row: { flexDirection: "row", alignItems: "center", gap: 8 },
+  rowWrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  memory: { flex: 1, color: colors.text, fontSize: 15 },
+  input: { minHeight: 40, backgroundColor: colors.bg, color: colors.text, borderRadius: 10, paddingHorizontal: 12, fontSize: 15, borderWidth: 1, borderColor: colors.border },
+  smallButton: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, borderWidth: 1, borderColor: colors.border, alignSelf: "flex-start" },
+  smallButtonText: { color: colors.text, fontWeight: "600", fontSize: 14 },
+  primary: { backgroundColor: colors.accent, borderColor: colors.accent },
+  primaryText: { color: colors.onAccent, fontWeight: "600", fontSize: 14 },
+  dangerButton: { borderColor: colors.error },
+  dangerText: { color: colors.error },
+  error: { color: colors.error, fontSize: 14 },
+  notice: { color: colors.textMuted, fontSize: 14 },
+});

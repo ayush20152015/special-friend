@@ -26,7 +26,7 @@ export const rulesBehaviour = (): BehaviourController => ({
 
 const STAGE_NAMES = ["getting_to_know", "getting_to_know", "friends", "close_friends", "growing_closer"];
 
-export function remoteBehaviour(url: string, opts: { timeoutMs?: number; fetchImpl?: typeof fetch } = {}): BehaviourController {
+export function remoteBehaviour(url: string, opts: { timeoutMs?: number; fetchImpl?: typeof fetch; token?: string } = {}): BehaviourController {
   const doFetch = opts.fetchImpl ?? fetch;
   const fallback = rulesBehaviour();
   return {
@@ -36,7 +36,7 @@ export function remoteBehaviour(url: string, opts: { timeoutMs?: number; fetchIm
       try {
         const res = await doFetch(new URL("/predict", url), {
           method: "POST",
-          headers: { "content-type": "application/json" },
+          headers: { "content-type": "application/json", ...(opts.token ? { authorization: `Bearer ${opts.token}` } : {}) },
           body: JSON.stringify({ context: input.context.slice(-7), stage: STAGE_NAMES[input.stage] ?? "getting_to_know" }),
           signal: AbortSignal.timeout(opts.timeoutMs ?? 1500),
         });
@@ -54,6 +54,8 @@ export function remoteBehaviour(url: string, opts: { timeoutMs?: number; fetchIm
   };
 }
 
-export function createBehaviourController(env: { BEHAVIOUR_SERVICE_URL?: string; BEHAVIOUR_TIMEOUT_MS?: number }): BehaviourController {
-  return env.BEHAVIOUR_SERVICE_URL ? remoteBehaviour(env.BEHAVIOUR_SERVICE_URL, { timeoutMs: env.BEHAVIOUR_TIMEOUT_MS }) : rulesBehaviour();
+export function createBehaviourController(env: { BEHAVIOUR_SERVICE_URL?: string; BEHAVIOUR_TIMEOUT_MS?: number; BEHAVIOUR_SERVICE_TOKEN?: string }): BehaviourController {
+  return env.BEHAVIOUR_SERVICE_URL
+    ? remoteBehaviour(env.BEHAVIOUR_SERVICE_URL, { timeoutMs: env.BEHAVIOUR_TIMEOUT_MS, token: env.BEHAVIOUR_SERVICE_TOKEN })
+    : rulesBehaviour();
 }

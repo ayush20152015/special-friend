@@ -150,7 +150,7 @@ Results on 2026-12-12 (local, and CI with jobs `test` and `ml`):
   - behaviour (contract, policy, §12-C scenarios, §12-G);
   - personalization (§12-E, G4);
   - privacy (export, deletion audit, retention, CORS, metrics).
-- **ML: 64 passed:** schema, preprocessing, losses, model, training reproducibility, calibration, artifact
+- **ML: 79 passed:** HTTP service, schema, preprocessing, losses, model, training reproducibility, calibration, artifact
   round-trip, decoding and tokenizers.
 - **Typecheck:** clean across shared, server and mobile/web.
 
@@ -158,7 +158,8 @@ Results on 2026-12-12 (local, and CI with jobs `test` and `ml`):
 - Retrieval and suggestion quality with a **real Gemini key**: `npm run eval -w @sf/server` exists but was
   not run.
 - The **nightly GitHub workflow end to end**: it needs `PERSONALIZATION_JOB_SECRET` in Render and GitHub.
-- The **ML HTTP service**: `ml/scripts/serve.py` isn't written, but the server client is contract-tested.
+- The **ML HTTP service** on a server: `ml/scripts/serve.py` is written and tested (15 tests, plus a local run of
+  the real MuRIL model through the server client), but it isn't deployed, because it needs about 1.5 GB of RAM.
 - **Fine-tuning the encoder** (`unfreeze_top_layers > 0`): no GPU.
 - **Manual UI checks:** the website "Reply style" section and `/style` on the live bot were tested only by
   automated tests.
@@ -173,8 +174,8 @@ Results on 2026-12-12 (local, and CI with jobs `test` and `ml`):
 - **Metrics** are in memory and reset on restart. There's no external monitoring or alerting.
 
 ## 11. Next steps
-1. Have people review the seed labels, then retrain and re-benchmark. Optionally write `serve.py` and host
-   the model on a plan with 1 GB or more.
+1. Have people review the seed labels, then retrain and re-benchmark. Host `ml/scripts/serve.py` on a plan
+   with about 1.5 GB of RAM.
 2. Set `PERSONALIZATION_JOB_SECRET` and watch the first nightly runs.
 3. Upgrade Postgres before 2027-01-11, enable Gemini billing, and run the real-key evals.
 4. Upgrade to zod 4, expo and transformers 5.

@@ -30,7 +30,10 @@ packages/shared  API contracts (zod schemas + types) used by both
   "Reply style" on the website. See [docs/reports/phase-4.md](docs/reports/phase-4.md)
 - [x] v2 brief, Phase 5: nightly personalization job at 00:00 IST (idempotent per date, locked, incremental
   watermark, retries, run reports without content). See [docs/reports/phase-5.md](docs/reports/phase-5.md)
-- [ ] v2 brief, Phase 6: hardening.
+- [x] v2 brief, Phase 6: monitoring (`/health` components, `/internal/metrics`), data export
+  (`GET /me/export`), retention, deletion audit, CORS lock-down, dependency audit. See
+  [runbook](docs/runbook.md), [security & privacy checklist](docs/security-privacy-checklist.md) and the
+  [final report](docs/reports/final-report.md)
   See [docs/implementation-plan.md](docs/implementation-plan.md)
 
 ## Setup
@@ -84,6 +87,7 @@ on every `/conversations` request. Each user can send `DAILY_MESSAGE_LIMIT` mess
 | `POST /me/relationship/slow-down` \| `reset` \| `pause` \| `resume` | Relationship controls |
 | `GET` / `PUT /me/behaviour-profile` `{language?, responseLength?, humour?, romance?}` | Reply style; each change bumps the version |
 | `GET /me/behaviour-profile/changes` | Who changed what in the reply style, and when |
+| `GET /me/export` | Download everything stored about you (JSON) |
 | `POST /me/feedback` `{kind, messageId?}` | 👍/👎, too long/short, more/less playful or romantic |
 
 ## How she works

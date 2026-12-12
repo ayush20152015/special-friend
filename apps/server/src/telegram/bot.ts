@@ -1,3 +1,4 @@
+import { metrics } from "../lib/metrics.js";
 import type { FEEDBACK_KINDS } from "@sf/shared";
 type FeedbackKind = (typeof FEEDBACK_KINDS)[number];
 import type { PrismaClient, User } from "@prisma/client";
@@ -280,6 +281,7 @@ export function telegramBot(deps: { prisma: PrismaClient; chat: ChatService; pre
   /** Outcome of the most recent update, for /health. Labels and error reasons only, never message text. */
   const last = { at: null as string | null, outcome: null as string | null, error: null as string | null, updates: 0 };
   const mark = (outcome: string, err?: unknown) => {
+    if (outcome !== "pending") metrics.inc(`telegram.${outcome}`);
     last.at = new Date().toISOString();
     last.outcome = outcome;
     const e = err as (Error & { code?: string; details?: { reason?: string }; cause?: { code?: string } }) | undefined;

@@ -40,6 +40,10 @@ services:
           type: keyvalue
           name: special-friend-cache
           property: connectionString
+      - key: CORS_ORIGINS
+        value: https://special-friend-web.onrender.com # browsers elsewhere can't call the API
+      - key: RETENTION_DAYS
+        value: "180" # feedback events and per-message behaviour labels; pruned by the nightly job
       - key: SCHEDULER_INTERVAL_MS
         value: "60000" # good morning / good night scheduler; see .github/workflows/wake-scheduler.yml
 

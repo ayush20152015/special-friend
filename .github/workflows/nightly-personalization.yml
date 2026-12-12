@@ -1,0 +1,47 @@
+# Nightly personalization (brief §11) at 00:00 Asia/Kolkata = 18:30 UTC the previous day.
+# GitHub's schedule is best-effort (it can be late); the server makes runs idempotent per IST date,
+# so a late or repeated trigger is harmless. Needs the repository secret PERSONALIZATION_JOB_SECRET
+# (the same value as the Render env var). Logs status and counts only: never conversation content.
+name: Nightly personalization
+
+on:
+  schedule:
+    - cron: "30 18 * * *"
+  workflow_dispatch:
+    inputs:
+      date:
+        description: "IST date to run for (YYYY-MM-DD); empty = today in IST"
+        required: false
+
+permissions: {}
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      API: https://special-friend-api.onrender.com
+      TOKEN: ${{ secrets.PERSONALIZATION_JOB_SECRET }}
+      DATE: ${{ inputs.date }}
+    steps:
+      - name: Wake the API
+        run: |
+          for i in 1 2 3 4 5; do curl -fsS --max-time 60 -o /dev/null "$API/health" && exit 0; sleep 15; done
+          exit 1
+      - name: Trigger the run
+        run: |
+          if [ -z "$TOKEN" ]; then echo "PERSONALIZATION_JOB_SECRET is not set"; exit 1; fi
+          body='{}'; if [ -n "$DATE" ]; then body="{\"date\":\"$DATE\"}"; fi
+          code=$(curl -sS -o out.json -w '%{http_code}' --max-time 60 -X POST "$API/internal/personalization/run" \
+            -H "Authorization: Bearer $TOKEN" -H 'content-type: application/json' -d "$body")
+          echo "HTTP $code"; jq -c '.outcome | {status, reason, runDate, counts, errorSummary}' out.json || true
+          [ "$code" = 200 ] || [ "$code" = 202 ]
+      - name: Wait for the result
+        run: |
+          for i in $(seq 1 60); do
+            curl -sS --max-time 30 -H "Authorization: Bearer $TOKEN" "$API/internal/personalization/runs/latest" -o run.json
+            status=$(jq -r '.run.status' run.json)
+            if [ "$status" != running ]; then jq -c '.run | {runDate, status, attempt, durationMs, counts, errorSummary}' run.json; [ "$status" = succeeded ]; exit; fi
+            sleep 15
+          done
+          echo "Still running after 15 minutes"; exit 1

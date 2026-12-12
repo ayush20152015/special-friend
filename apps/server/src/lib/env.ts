@@ -12,6 +12,8 @@ const EnvSchema = z.object({
   /** Optional ML Behaviour Controller service (ml/scripts/serve.py). Unset = rules controller. */
   BEHAVIOUR_SERVICE_URL: z.string().url().optional(),
   BEHAVIOUR_TIMEOUT_MS: z.coerce.number().int().min(100).default(1500),
+  /** Bearer token for POST /internal/personalization/run (the nightly GitHub Action). Unset = endpoint off. */
+  PERSONALIZATION_JOB_SECRET: z.string().min(32).optional(),
   LLM_TIMEOUT_MS: z.coerce.number().int().positive().default(45_000),
   JWT_SECRET: z.string().min(32).optional(),
   JWT_EXPIRES_IN: z.string().default("7d"),

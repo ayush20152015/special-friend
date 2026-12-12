@@ -1,3 +1,5 @@
+import { internalRouter } from "./routes/internal.js";
+import type { PersonalizationJob } from "./personalization/job.js";
 import express, { type RequestHandler } from "express";
 import cors from "cors";
 import helmet from "helmet";
@@ -31,6 +33,8 @@ export interface AppDeps {
   };
   /** Telegram webhook; omitted when no bot token is configured. */
   telegram?: { bot: TelegramBot; secret: string };
+  /** Nightly personalization trigger; off unless PERSONALIZATION_JOB_SECRET is set. */
+  personalization?: { job: PersonalizationJob; secret: string };
 }
 
 export function createApp(deps: AppDeps) {
@@ -42,6 +46,7 @@ export function createApp(deps: AppDeps) {
   app.use(express.json({ limit: "16kb" }));
   // Before the per-IP limiter: all Telegram traffic arrives from Telegram's few IPs.
   if (deps.telegram) app.use(telegramRouter(deps.telegram.bot, deps.telegram.secret));
+  if (deps.personalization) app.use(internalRouter(deps.personalization.job, deps.personalization.secret));
   app.use(rateLimit({ windowMs: 60_000, limit: deps.api?.requestsPerMinute ?? 120, standardHeaders: "draft-7", legacyHeaders: false }));
 
   app.use(healthRouter(deps.checkDb, deps.cacheStatus, deps.telegramStatus));

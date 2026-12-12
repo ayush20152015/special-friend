@@ -348,3 +348,25 @@ model UserFeedbackEvent {
   @@index([userId, createdAt])
   @@map("user_feedback_events")
 }
+
+/// One nightly personalization run (brief §11). Holds counts and error summaries only: never message text.
+model PersonalizationRun {
+  id             String    @id @default(uuid()) @db.Uuid
+  /// Calendar date in Asia/Kolkata the run belongs to (YYYY-MM-DD).
+  runDate        String    @map("run_date")
+  /// One run per date: a second trigger for the same date is a no-op once it succeeded.
+  idempotencyKey String    @unique @map("idempotency_key")
+  status         String    // running | succeeded | failed
+  attempt        Int       @default(1)
+  startedAt      DateTime  @map("started_at")
+  finishedAt     DateTime? @map("finished_at")
+  durationMs     Int?      @map("duration_ms")
+  /// Messages in (watermarkFrom, watermarkTo] are processed. The next run starts at the last successful watermarkTo.
+  watermarkFrom  DateTime? @map("watermark_from")
+  watermarkTo    DateTime  @map("watermark_to")
+  counts         Json      @default("{}")
+  errorSummary   String?   @map("error_summary")
+
+  @@index([status, watermarkTo])
+  @@map("personalization_runs")
+}

@@ -66,11 +66,20 @@ const watchdog =
 const tgBot = tg ? telegramBot({ prisma, chat, prefs, api: tg.client }) : null;
 
 const personalization = env.PERSONALIZATION_JOB_SECRET
-  ? { job: personalizationJob({ prisma, llm, candidates: chat.candidates, cache, embedder }), secret: env.PERSONALIZATION_JOB_SECRET }
+  ? { job: personalizationJob({ prisma, llm, candidates: chat.candidates, cache, embedder, retentionDays: env.RETENTION_DAYS }), secret: env.PERSONALIZATION_JOB_SECRET }
   : undefined;
 
 const app = createApp({
+  corsOrigins: env.CORS_ORIGINS?.split(",").map((o) => o.trim()).filter(Boolean),
   personalization,
+  components: async () => {
+    const last = await prisma.personalizationRun.findFirst({ orderBy: { startedAt: "desc" } });
+    return {
+      embeddings: embedder?.model ?? "off",
+      behaviour: behaviour.name,
+      nightly: last ? { status: last.status, runDate: last.runDate, finishedAt: last.finishedAt?.toISOString() ?? null } : null,
+    };
+  },
   checkDb,
   telegramStatus: watchdog ? () => ({ ...watchdog.status(), ...tgBot!.stats() }) : undefined,
   cacheStatus: cache.status,

@@ -16,9 +16,12 @@ import type { ChatService } from "./chat/service.js";
 import type { AuthService } from "./auth/service.js";
 
 export interface AppDeps {
+  /** Allowed browser origins; empty/undefined = any (development). */
+  corsOrigins?: string[];
   checkDb: () => Promise<boolean>;
   /** Redis status for /health; omitted when there is no cache layer. */
   cacheStatus?: () => "ok" | "down" | "disabled";
+  components?: () => Promise<NonNullable<import("@sf/shared").HealthResponse["components"]>>;
   telegramStatus?: () => NonNullable<import("@sf/shared").HealthResponse["telegram"]>;
   /** Optional so health-only tests don't need a database. */
   api?: {
@@ -42,14 +45,16 @@ export function createApp(deps: AppDeps) {
   app.disable("x-powered-by");
   app.set("trust proxy", 1); // Render sits behind one proxy; needed for per-IP rate limits.
   app.use(helmet());
-  app.use(cors());
+  // Browsers may only call the API from the listed origins (the website). Requests without an Origin header
+  // (Telegram, the native app, curl) are unaffected; auth is by bearer token, never cookies.
+  app.use(cors(deps.corsOrigins?.length ? { origin: deps.corsOrigins } : {}));
   app.use(express.json({ limit: "16kb" }));
   // Before the per-IP limiter: all Telegram traffic arrives from Telegram's few IPs.
   if (deps.telegram) app.use(telegramRouter(deps.telegram.bot, deps.telegram.secret));
   if (deps.personalization) app.use(internalRouter(deps.personalization.job, deps.personalization.secret));
   app.use(rateLimit({ windowMs: 60_000, limit: deps.api?.requestsPerMinute ?? 120, standardHeaders: "draft-7", legacyHeaders: false }));
 
-  app.use(healthRouter(deps.checkDb, deps.cacheStatus, deps.telegramStatus));
+  app.use(healthRouter(deps.checkDb, deps.cacheStatus, deps.telegramStatus, deps.components));
 
   if (deps.api) {
     const { auth, chat, requireAuth } = deps.api;

@@ -23,6 +23,14 @@ export const HealthResponse = z.object({
       updatesHandled: z.number().optional(),
     })
     .optional(),
+  /** Optional parts: which embedding model and behaviour controller are in use, and the last nightly run. */
+  components: z
+    .object({
+      embeddings: z.string(),
+      behaviour: z.string(),
+      nightly: z.object({ status: z.string(), runDate: z.string(), finishedAt: z.string().nullable() }).nullable(),
+    })
+    .optional(),
   time: z.string(),
 });
 export type HealthResponse = z.infer<typeof HealthResponse>;

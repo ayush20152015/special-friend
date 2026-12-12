@@ -1,3 +1,4 @@
+import { metrics } from "../lib/metrics.js";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { Router, type RequestHandler } from "express";
 import { z } from "zod";
@@ -36,6 +37,7 @@ export function internalRouter(job: PersonalizationJob, secret: string) {
       out ? res.status(200).json({ outcome: out }) : res.status(202).json({ outcome: { status: "started" } }),
     );
   });
+  r.get("/internal/metrics", (_req, res) => res.json(metrics.snapshot()));
   r.get("/internal/personalization/runs/latest", async (_req, res) => res.json({ run: view(await job.latest()) }));
   return r;
 }

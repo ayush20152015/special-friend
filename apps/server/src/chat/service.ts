@@ -1,3 +1,4 @@
+import { metrics } from "../lib/metrics.js";
 import type { Message, PrismaClient, User } from "@prisma/client";
 import type { ChatMessage } from "@sf/shared";
 import { CHARACTER_ID, characterProfile } from "../character/profile.js";
@@ -129,14 +130,22 @@ export function chatService(deps: ChatDeps) {
     console.info(`[mood] tone=${ctx.tone} reason="${ctx.moodReason}"${ctx.offeredLoreId ? ` lore=${ctx.offeredLoreId}` : ""}`);
     if (ctx.behaviour) {
       const b = ctx.behaviour;
+      metrics.inc("behaviour.predicted");
+      metrics.inc(`behaviour.intent.${b.signals.response_intent}`);
+      if (b.signals.fallback) metrics.inc("behaviour.fallback");
+      for (const rule of b.applied) metrics.inc(`policy.${rule}`);
       console.info(`[behaviour] controller=${b.controller} model=${b.signals.model_version} intent=${b.signals.response_intent} fallback=${b.signals.fallback} applied=${b.applied.join(",") || "-"}`);
     }
 
     const started = Date.now();
     let result;
     try {
+      metrics.inc("llm.request");
       result = await generateWithRetry(llm, { system: ctx.system, messages: turns }, 1, retryBackoffMs);
+      metrics.time("llm.latency", Date.now() - started);
     } catch (err) {
+      metrics.inc("llm.error");
+      if (err instanceof LlmError) metrics.inc(`llm.error.${err.kind}`);
       if (err instanceof LlmError) throw llmHttpError(err, llm.name, started);
       throw err;
     }
@@ -193,6 +202,7 @@ export function chatService(deps: ChatDeps) {
   }
 
   return {
+    prisma,
     memories,
     candidates,
     events,

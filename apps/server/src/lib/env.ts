@@ -14,6 +14,10 @@ const EnvSchema = z.object({
   BEHAVIOUR_TIMEOUT_MS: z.coerce.number().int().min(100).default(1500),
   /** Bearer token for POST /internal/personalization/run (the nightly GitHub Action). Unset = endpoint off. */
   PERSONALIZATION_JOB_SECRET: z.string().min(32).optional(),
+  /** Days to keep feedback events and per-message behaviour labels (pruned by the nightly job). 0 = forever. */
+  RETENTION_DAYS: z.coerce.number().int().min(0).default(180),
+  /** Comma-separated browser origins allowed to call the API (e.g. the website). Unset = any origin. */
+  CORS_ORIGINS: z.string().optional(),
   LLM_TIMEOUT_MS: z.coerce.number().int().positive().default(45_000),
   JWT_SECRET: z.string().min(32).optional(),
   JWT_EXPIRES_IN: z.string().default("7d"),

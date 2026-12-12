@@ -29,6 +29,8 @@ export interface JobDeps {
   clock?: () => Date;
   retries?: number;
   backoffMs?: number;
+  /** Delete feedback events and clear per-message behaviour labels older than this. 0 = keep forever. */
+  retentionDays?: number;
 }
 
 export type RunOutcome =
@@ -44,6 +46,8 @@ export interface RunCounts {
   embeddingsBackfilled: number;
   cacheInvalidated: number;
   retries: number;
+  feedbackPruned: number;
+  behaviourLabelsPruned: number;
 }
 
 /** The calendar date in Asia/Kolkata (YYYY-MM-DD). 18:30 UTC is already the next IST day. */
@@ -119,6 +123,7 @@ export function personalizationJob(deps: JobDeps) {
       const counts: RunCounts = {
         usersEligible: 0, usersProcessed: 0, usersFailed: 0, candidatesCreated: 0,
         feedbackEvents: 0, embeddingsBackfilled: 0, cacheInvalidated: 0, retries: 0,
+        feedbackPruned: 0, behaviourLabelsPruned: 0,
       };
       const errors = new Map<string, number>();
       const fail = (err: unknown) => errors.set(errorKind(err), (errors.get(errorKind(err)) ?? 0) + 1);
@@ -153,6 +158,13 @@ export function personalizationJob(deps: JobDeps) {
           } catch (err) {
             fail(err);
           }
+        }
+
+        // Retention: old feedback events and per-message behaviour labels aren't needed forever.
+        if (deps.retentionDays && deps.retentionDays > 0) {
+          const cutoff = new Date(to.getTime() - deps.retentionDays * 86_400_000);
+          counts.feedbackPruned = (await prisma.userFeedbackEvent.deleteMany({ where: { createdAt: { lt: cutoff } } })).count;
+          counts.behaviourLabelsPruned = await prisma.$executeRaw`UPDATE messages SET behaviour = NULL WHERE behaviour IS NOT NULL AND created_at < ${cutoff}`;
         }
 
         // Refresh cached profiles for everyone touched, so the next chat reads fresh data.

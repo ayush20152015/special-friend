@@ -1,3 +1,4 @@
+import { exportUserData } from "../privacy/export.js";
 import { Router, type RequestHandler } from "express";
 import { FeedbackRequest, MemoryWrite, UpdateBehaviourProfileRequest, UpdatePreferencesRequest } from "@sf/shared";
 import type { ChatService } from "../chat/service.js";
@@ -56,6 +57,14 @@ export function meRouter(chat: ChatService, prefs: PreferencesService) {
   r.get("/behaviour-profile/changes", wrap(async (_req, res) => res.json({ changes: await chat.profiles.changes(uid(res)) })));
   r.post("/feedback", validateBody(FeedbackRequest), wrap(async (req, res) => {
     res.status(201).json(await chat.profiles.feedback(uid(res), req.body));
+  }));
+
+  // Data export: everything stored about you, as a JSON download.
+  r.get("/export", wrap(async (_req, res) => {
+    const data = await exportUserData(chat.prisma, uid(res));
+    res.setHeader("Content-Disposition", `attachment; filename="special-friend-export-${data.exportedAt.slice(0, 10)}.json"`);
+    res.setHeader("Cache-Control", "no-store");
+    res.json(data);
   }));
 
   r.get("/relationship", wrap(async (_req, res) => res.json({ relationship: await chat.relationship.info(uid(res)) })));

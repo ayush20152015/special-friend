@@ -1,3 +1,4 @@
+import { metrics } from "../lib/metrics.js";
 import { BehaviourSignals } from "@sf/shared";
 import { rulesController } from "./rules.js";
 
@@ -45,6 +46,7 @@ export function remoteBehaviour(url: string, opts: { timeoutMs?: number; fetchIm
         return parsed.data;
       } catch (err) {
         // Metadata only: never the message.
+        metrics.inc("behaviour.remote_failed");
         console.warn(`[behaviour] remote failed after ${Date.now() - started}ms (${(err as Error).message}); using rules`);
         return fallback.predict(input);
       }

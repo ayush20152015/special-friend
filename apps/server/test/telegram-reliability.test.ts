@@ -59,7 +59,10 @@ describe("telegram webhook watchdog", () => {
 
   it("reports unreachable when Telegram can't be asked", async () => {
     const { w } = dog(new Error("fetch failed"));
-    expect(await w.check()).toMatchObject({ webhook: "unreachable" });
+    expect(await w.check()).toMatchObject({ webhook: "unreachable", checkError: "fetch failed" });
+    const { TelegramApiError } = await import("../src/telegram/client.js");
+    const { w: w2 } = dog(new TelegramApiError("getWebhookInfo", 401, "Unauthorized"));
+    expect(await w2.check()).toMatchObject({ webhook: "unreachable", checkError: "401 Unauthorized" });
   });
 
   it("shows the status on /health without secrets", async () => {

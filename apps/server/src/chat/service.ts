@@ -5,10 +5,12 @@ import { generateWithRetry, LlmError, type LlmProvider, type LlmMessage } from "
 import { HttpError } from "../lib/errors.js";
 import { relationshipMemory } from "../memory/relationshipMemory.js";
 import { explicitRememberRequest, userMemoryService } from "../memory/userMemory.js";
+import { candidateService } from "../memory/candidates.js";
 import { relationshipService } from "../relationship/service.js";
 import type { MessageSignals } from "../relationship/signals.js";
 import { analyzeMessage } from "../relationship/signals.js";
 import { noCache, type Cache, type CachedMessage } from "../cache/cache.js";
+import type { EmbeddingProvider } from "../embeddings/types.js";
 import { assembleContext, type ContextDeps } from "./context.js";
 import { cleanReply, recentTurns } from "./prompt.js";
 
@@ -31,6 +33,8 @@ export interface ChatDeps {
   clock?: () => Date;
   /** Redis cache for recent turns; defaults to none (Postgres only). */
   cache?: Cache;
+  /** Semantic retrieval; null/undefined = keyword retrieval only. */
+  embedder?: EmbeddingProvider | null;
 }
 
 const BUSY = "She couldn't reply right now. Please try again.";
@@ -48,7 +52,8 @@ export function chatService(deps: ChatDeps) {
   const clock = deps.clock ?? (() => new Date());
   const cache = deps.cache ?? noCache();
 
-  const memories = userMemoryService(prisma);
+  const memories = userMemoryService(prisma, deps.embedder ?? null);
+  const candidates = candidateService(prisma, memories, clock);
   const events = relationshipMemory(prisma);
   const relationship = relationshipService(prisma, events);
   const contextDeps: ContextDeps = { prisma, memories, events, relationship, rng };
@@ -161,6 +166,7 @@ export function chatService(deps: ChatDeps) {
 
   return {
     memories,
+    candidates,
     events,
     relationship,
     contextDeps,

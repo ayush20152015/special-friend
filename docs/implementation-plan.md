@@ -13,7 +13,7 @@ document) audits the repository and plans the work. Each later phase ends with a
 | Auth | Email/password with bcrypt + JWT; Telegram users linked by `telegram_id`; per-user authorization on every route | `src/auth`, `src/routes` |
 | Channels | Website and Telegram bot share one `chatService` | `src/chat/service.ts`, `src/telegram` |
 | LLM | Provider abstraction (mock + Gemini), retries, timeouts, metadata-only logging | `src/llm` |
-| Character | Profile + 26-fact lore canon with stage/sensitivity gating, hybrid reveal (relevance + rare cooled-down randomness), reveal history | `src/character`, `src/lore` |
+| Character | Profile + 25-fact lore canon with stage/sensitivity gating, hybrid reveal (relevance + rare cooled-down randomness), reveal history | `src/character`, `src/lore` |
 | Memory | Three separate domains: lore (`character_lore`), user facts (`user_memories`, explicit-only, secrets refused, review/correct/delete), relationship events + LLM summaries | `src/memory` |
 | Relationship | 4 stages, daily-capped meaningful/personal signals + minimum days, comfort pause, slow down/pause/reset with logged reasons | `src/relationship` |
 | Behaviour (current) | **Rule-based**: keyword signals (distress, achievement, affection, apology, comfort-stop) → mood/tone hint with reason | `src/relationship/signals.ts`, `mood.ts` |

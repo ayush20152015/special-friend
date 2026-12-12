@@ -6,6 +6,7 @@ import type {
   LoginRequest,
   MeResponse,
   MemoriesResponse,
+  MemoryCandidate,
   MemoryItem,
   MessagesResponse,
   Preferences,
@@ -103,6 +104,10 @@ export const api = {
     call<{ memory: MemoryItem }>(`/me/memories/${id}`, { method: "PATCH", body: JSON.stringify({ text }) }),
   deleteMemory: (id: string) => call<void>(`/me/memories/${id}`, { method: "DELETE" }),
   clearMemories: () => call<void>("/me/memories", { method: "DELETE" }),
+
+  candidates: () => call<{ candidates: MemoryCandidate[] }>("/me/memory-candidates"),
+  confirmCandidate: (id: string) => call<{ memory: MemoryItem }>(`/me/memory-candidates/${id}/confirm`, { method: "POST" }),
+  rejectCandidate: (id: string) => call<void>(`/me/memory-candidates/${id}/reject`, { method: "POST" }),
 
   relationship: () => call<{ relationship: RelationshipInfo }>("/me/relationship"),
   relationshipAction: (action: "slow-down" | "reset" | "pause" | "resume") =>

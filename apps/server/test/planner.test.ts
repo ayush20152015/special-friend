@@ -7,6 +7,7 @@ const prefs = (over: Partial<Preferences["notifications"]> = {}, rest: Partial<P
   timezone: "Asia/Kolkata",
   notifications: NotificationPrefs.parse(over),
   quietHours: { ...DEFAULT_QUIET_HOURS },
+  personalization: false,
   ...rest,
 });
 

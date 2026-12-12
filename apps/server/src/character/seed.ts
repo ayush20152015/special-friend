@@ -12,7 +12,12 @@ export async function seedCharacter(prisma: PrismaClient) {
   });
   for (const l of LORE) {
     const data = { loreText: l.text, topicTags: l.tags, minimumStage: l.minimumStage, sensitivity: l.sensitivity, active: true };
+    const before = await prisma.characterLore.findUnique({ where: { id: l.id }, select: { loreText: true } });
     await prisma.characterLore.upsert({ where: { id: l.id }, update: data, create: { id: l.id, characterId: id, ...data } });
+    // Text changed: drop the old vector so the backfill re-embeds the new wording.
+    if (before && before.loreText !== l.text) {
+      await prisma.$executeRaw`UPDATE character_lore SET embedding = NULL, embedding_model = NULL WHERE id = ${l.id}`;
+    }
   }
   await prisma.characterLore.updateMany({
     where: { characterId: id, id: { notIn: LORE.map((l) => l.id) } },

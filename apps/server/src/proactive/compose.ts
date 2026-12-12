@@ -56,6 +56,10 @@ export async function composeProactive(
       now,
       tone: { tone: TONES[job.type], reason: job.type },
       allowLoreOffer: false,
+      // Memories relevant to what they talked about recently (e.g. wish luck for Friday's exam).
+      retrievalQuery: args.useContext
+        ? args.recent.filter((m) => m.role === "user").map((m) => m.content).join(" ").slice(-1000)
+        : "",
       notes: [
         `You are starting the conversation; the user has not just written to you. ${INSTRUCTIONS[job.type]}`,
         "Do not ask them to reply, do not mention how long it has been, no guilt or pressure. At most one question.",

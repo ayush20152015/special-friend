@@ -2,6 +2,8 @@ import { createHash } from "node:crypto";
 import { createApp } from "./app.js";
 import { checkDb, prisma } from "./lib/db.js";
 import { createCache } from "./cache/cache.js";
+import { createEmbeddingProvider } from "./embeddings/index.js";
+import { vectorStore } from "./embeddings/store.js";
 import { loadEnv } from "./lib/env.js";
 import { authService } from "./auth/service.js";
 import { requireAuth } from "./auth/middleware.js";
@@ -29,7 +31,8 @@ const cache = createCache(env.REDIS_URL, {
 });
 
 const jwtCfg = { secret: env.JWT_SECRET, expiresIn: env.JWT_EXPIRES_IN };
-const chat = chatService({ prisma, llm, cache, historyTurns: env.HISTORY_TURNS, dailyMessageLimit: env.DAILY_MESSAGE_LIMIT });
+const embedder = createEmbeddingProvider(env);
+const chat = chatService({ prisma, llm, cache, embedder, historyTurns: env.HISTORY_TURNS, dailyMessageLimit: env.DAILY_MESSAGE_LIMIT });
 const prefs = preferencesService(prisma, cache);
 
 // Telegram bot: on when TELEGRAM_BOT_TOKEN is set. The webhook secret defaults to a hash of the token
@@ -50,8 +53,16 @@ const app = createApp({
   telegram: tg ? { bot: telegramBot({ prisma, chat, prefs, api: tg.client }), secret: tg.secret } : undefined,
 });
 
+// Embed lore and memories that have no vector yet (first boot, new lore, or a new embedding model).
+if (embedder) {
+  vectorStore(prisma)
+    .backfill(embedder)
+    .then((n) => console.log(`[embeddings] model=${embedder.model} backfilled lore=${n.lore} memories=${n.memories}`))
+    .catch((err) => console.warn("[embeddings] backfill failed:", err.message));
+}
+
 const server = app.listen(env.PORT, () => {
-  console.log(`[server] listening on http://localhost:${env.PORT} (llm=${llm.name}, telegram=${tg ? "on" : "off"}, cache=${env.REDIS_URL ? "redis" : "off"})`);
+  console.log(`[server] listening on http://localhost:${env.PORT} (llm=${llm.name}, telegram=${tg ? "on" : "off"}, cache=${env.REDIS_URL ? "redis" : "off"}, embeddings=${embedder?.model ?? "off"})`);
 });
 
 let stopScheduler: (() => void) | null = null;

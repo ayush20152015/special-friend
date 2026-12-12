@@ -1,4 +1,10 @@
 import { createHash } from "node:crypto";
+import { setDefaultResultOrder } from "node:dns";
+import { setDefaultAutoSelectFamily } from "node:net";
+
+// Render's outbound IPv6 to api.telegram.org can hang (ETIMEDOUT). Prefer IPv4 and race address families.
+setDefaultResultOrder("ipv4first");
+setDefaultAutoSelectFamily(true);
 import { createApp } from "./app.js";
 import { checkDb, prisma } from "./lib/db.js";
 import { createCache } from "./cache/cache.js";

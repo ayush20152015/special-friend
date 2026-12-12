@@ -24,9 +24,22 @@ export class TelegramApiError extends Error {
 
 /** Real client. The bot token is only ever in the request URL, never logged. */
 export class TelegramClient implements TelegramApi {
-  constructor(private token: string, private fetchImpl: typeof fetch = fetch) {}
+  constructor(private token: string, private fetchImpl: typeof fetch = fetch, private retryDelayMs = 1000) {}
 
+  /** Network errors (timeouts, resets) are retried up to 3 attempts; Telegram's own HTTP errors are not. */
   private async call<T = unknown>(method: string, body: Record<string, unknown>): Promise<T> {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return await this.once<T>(method, body);
+      } catch (err) {
+        if (err instanceof TelegramApiError || attempt >= 3) throw err;
+        console.warn(`[telegram] ${method} network error (attempt ${attempt}): ${(err as Error).message}`);
+        await new Promise((r) => setTimeout(r, this.retryDelayMs * attempt));
+      }
+    }
+  }
+
+  private async once<T>(method: string, body: Record<string, unknown>): Promise<T> {
     const res = await this.fetchImpl(`https://api.telegram.org/bot${this.token}/${method}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },

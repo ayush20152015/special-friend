@@ -97,3 +97,20 @@ describe("keep-awake", () => {
     expect(urls).toEqual(["https://api.example.com/health", "https://api.example.com/health"]);
   });
 });
+
+describe("telegram client retries", () => {
+  it("retries network errors but not Telegram HTTP errors", async () => {
+    const { TelegramClient, TelegramApiError } = await import("../src/telegram/client.js");
+    let n = 0;
+    const flaky = (async () => {
+      if (++n < 3) throw new Error("fetch failed");
+      return new Response(JSON.stringify({ ok: true, result: { url: "u", pending_update_count: 0 } }), { status: 200 });
+    }) as unknown as typeof fetch;
+    expect(await new TelegramClient("t".repeat(30), flaky, 0).getWebhookInfo()).toMatchObject({ url: "u" });
+    expect(n).toBe(3);
+    let m = 0;
+    const forbidden = (async () => (m++, new Response(JSON.stringify({ description: "Forbidden" }), { status: 403 }))) as unknown as typeof fetch;
+    await expect(new TelegramClient("t".repeat(30), forbidden, 0).sendMessage(1, "x")).rejects.toBeInstanceOf(TelegramApiError);
+    expect(m).toBe(1);
+  });
+});

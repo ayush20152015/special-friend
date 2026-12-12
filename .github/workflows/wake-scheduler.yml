@@ -1,4 +1,6 @@
-# Keeps the free Render API awake so good-morning / good-night messages go out on time.
+# Backup keep-awake. The server now pings its own /health every 10 minutes on Render (src/lib/keepAwake.ts);
+# this workflow only helps if the instance went to sleep anyway (e.g. after a restart with no traffic).
+# GitHub's schedule is best-effort and may be delayed or skipped, which is why it is no longer the main mechanism.
 # Render's free web services sleep after ~15 minutes without traffic; the in-process scheduler
 # only runs while awake. This pings /health every 10 minutes (GitHub may delay runs a few minutes).
 # Free for public repositories. GitHub pauses scheduled workflows after 60 days with no repo activity:

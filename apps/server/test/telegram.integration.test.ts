@@ -21,6 +21,9 @@ class FakeTelegram implements TelegramApi {
   }
   async setWebhook() {}
   async setMyCommands() {}
+  async getWebhookInfo() {
+    return { url: "", pending_update_count: 0 };
+  }
 }
 
 const llm = new FakeProvider();
@@ -144,6 +147,29 @@ describe("telegram bot", () => {
     await bot.handleUpdate(msg("/memories"));
     expect(tg.sent.at(-1)!.text).toMatch(/Loves mango lassi/);
     expect(tg.sent.at(-1)!.text).not.toMatch(/Bruno/);
+  });
+
+  it("never goes silent: an unexpected error still gets a reply", async () => {
+    const chat = chatService({ prisma, llm, historyTurns: 20, retryBackoffMs: 0, rng: () => 0.9 });
+    const broken = { ...chat, getOrCreateConversation: async () => { throw new Error("connection reset"); } };
+    bot = telegramBot({ prisma, chat: broken as typeof chat, prefs: preferencesService(prisma), api: tg });
+    await bot.handleUpdate(msg("hello?"));
+    expect(tg.sent.at(-1)!.text).toMatch(/kuch gadbad ho gayi/);
+  });
+
+  it("never goes silent: a failing command still gets a reply", async () => {
+    const prefs = preferencesService(prisma);
+    const chat = chatService({ prisma, llm, historyTurns: 20, retryBackoffMs: 0, rng: () => 0.9 });
+    bot = telegramBot({ prisma, chat, prefs: { ...prefs, get: async () => { throw new Error("timeout"); } }, api: tg });
+    await bot.handleUpdate(msg("/settings"));
+    expect(tg.sent.at(-1)!.text).toMatch(/kuch gadbad ho gayi/);
+  });
+
+  it("a failed apology doesn't crash the handler", async () => {
+    const chat = chatService({ prisma, llm, historyTurns: 20, retryBackoffMs: 0, rng: () => 0.9 });
+    const failing = Object.assign(new FakeTelegram(), { sendMessage: async () => { throw new Error("telegram down"); } });
+    bot = telegramBot({ prisma, chat: { ...chat, getOrCreateConversation: async () => { throw new Error("x"); } } as typeof chat, prefs: preferencesService(prisma), api: failing });
+    await expect(bot.handleUpdate(msg("hi"))).resolves.toBeUndefined();
   });
 
   it("unknown commands get a hint", async () => {

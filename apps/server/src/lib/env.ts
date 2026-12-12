@@ -16,6 +16,10 @@ const EnvSchema = z.object({
   PUBLIC_URL: z.string().url().optional(),
   RENDER_EXTERNAL_URL: z.string().url().optional(),
   SCHEDULER_INTERVAL_MS: z.coerce.number().int().min(10_000).default(60_000),
+  /** Ping our own public /health this often so the free Render instance doesn't sleep. 0 = off. Default: on Render only. */
+  KEEP_AWAKE_INTERVAL_MS: z.coerce.number().int().min(0).optional(),
+  /** How often to ask Telegram for the webhook's state and repair it if needed. */
+  TELEGRAM_WATCHDOG_INTERVAL_MS: z.coerce.number().int().min(60_000).default(10 * 60_000),
   /** Semantic retrieval. Defaults to gemini when LLM_PROVIDER=gemini, else the offline mock. */
   EMBEDDING_PROVIDER: z.enum(["gemini", "mock", "off"]).optional(),
   EMBEDDING_MODEL: z.string().default("gemini-embedding-001"),

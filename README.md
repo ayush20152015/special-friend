@@ -173,6 +173,15 @@ Setup:
 4. On startup the server registers its webhook (`/telegram/webhook`) with Telegram. Look for
    `[telegram] webhook registered` in the logs. Then open your bot in Telegram and press **Start**.
 
+Reliability (so the bot never goes quiet):
+- Every message gets an answer. If something unexpected fails, she replies with a short apology instead of
+  staying silent, and the error is logged (metadata only).
+- A watchdog asks Telegram for the webhook's state every 10 minutes. It re-registers the webhook if it points
+  elsewhere or Telegram reports recent delivery errors, and shows the result under `telegram` on `/health`
+  (`webhook`, `pendingUpdates`, `lastError`).
+- On Render the server pings its own `/health` every 10 minutes so the free instance doesn't sleep
+  (`KEEP_AWAKE_INTERVAL_MS`, `0` turns it off). The GitHub "Wake scheduler" workflow is only a backup.
+
 Commands: `/start`, `/help`, the greeting settings above, `/memories`, `/remember <text>`,
 `/forget <n>|all`, `/personalization on|off`, `/suggestions`, `/keep <n>`, `/discard <n>`, `/relationship`, `/slow_down`, `/pause_progress`, `/resume_progress`,
 `/reset_relationship`, and `/delete`, which erases the user's account and all their data.

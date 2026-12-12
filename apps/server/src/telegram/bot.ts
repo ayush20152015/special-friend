@@ -54,6 +54,7 @@ const TEXT = {
   tooLong: `Itna lamba message! 😄 Thoda chhota karke bhejo (max ${MAX_MESSAGE_LENGTH} characters).`,
   groupOnly: "I only chat in private messages. Message me directly 🙂",
   busy: "Sorry, abhi reply nahi kar paa rahi. Thodi der mein phir try karna?",
+  error: "Oops, kuch gadbad ho gayi 😅 Ek baar phir bhejo? Agar phir bhi na chale to thodi der baad try karna.",
   limit: "Aaj bahut baatein ho gayi 😄 Kal phir milte hain? (daily message limit reached)",
 };
 
@@ -252,9 +253,27 @@ export function telegramBot(deps: { prisma: PrismaClient; chat: ChatService; pre
   }
 
   return {
+    /**
+     * Handles one update. Whatever goes wrong, the user always gets an answer: unexpected errors are logged
+     * (metadata only) and answered with a short apology instead of silence.
+     */
     async handleUpdate(update: TelegramUpdate): Promise<void> {
       if (seen.has(update.update_id)) return;
       remember(update.update_id);
+      const chatId = update.message?.chat?.id;
+      try {
+        await handle(update);
+      } catch (err) {
+        console.error(`[telegram] update ${update.update_id} failed: ${(err as Error)?.name ?? "Error"}: ${(err as Error)?.message}`);
+        if (chatId !== undefined && update.message?.chat?.type === "private" && !update.message.from?.is_bot) {
+          await api.sendMessage(chatId, TEXT.error).catch((e) => console.error("[telegram] could not send error reply:", (e as Error).message));
+        }
+      }
+    },
+  };
+
+  async function handle(update: TelegramUpdate): Promise<void> {
+    {
 
       const msg = update.message;
       if (!msg?.from || msg.from.is_bot) return;
@@ -298,8 +317,8 @@ export function telegramBot(deps: { prisma: PrismaClient; chat: ChatService; pre
       } finally {
         clearInterval(typing);
       }
-    },
-  };
+    }
+  }
 }
 
 export type TelegramBot = ReturnType<typeof telegramBot>;

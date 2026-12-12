@@ -15,6 +15,8 @@ import { proactiveScheduler } from "./proactive/scheduler.js";
 import { TelegramClient } from "./telegram/client.js";
 import { BOT_COMMANDS, telegramBot, telegramChannel } from "./telegram/bot.js";
 import { TELEGRAM_WEBHOOK_PATH } from "./routes/telegram.js";
+import { telegramWatchdog } from "./telegram/watchdog.js";
+import { startKeepAwake } from "./lib/keepAwake.js";
 
 const env = loadEnv();
 const llm = createProvider(env);
@@ -46,8 +48,15 @@ const tg = env.TELEGRAM_BOT_TOKEN
     }
   : null;
 
+const publicUrl = env.PUBLIC_URL ?? env.RENDER_EXTERNAL_URL;
+const watchdog =
+  tg && publicUrl
+    ? telegramWatchdog({ api: tg.client, expectedUrl: `${publicUrl.replace(/\/$/, "")}${TELEGRAM_WEBHOOK_PATH}`, secret: tg.secret })
+    : null;
+
 const app = createApp({
   checkDb,
+  telegramStatus: watchdog?.status,
   cacheStatus: cache.status,
   api: { auth: authService(prisma, jwtCfg, { onDelete: cache.forgetUser }), chat, prefs, requireAuth: requireAuth(prisma, jwtCfg) },
   telegram: tg ? { bot: telegramBot({ prisma, chat, prefs, api: tg.client }), secret: tg.secret } : undefined,
@@ -62,18 +71,24 @@ if (embedder) {
 }
 
 const server = app.listen(env.PORT, () => {
-  console.log(`[server] listening on http://localhost:${env.PORT} (llm=${llm.name}, telegram=${tg ? "on" : "off"}, cache=${env.REDIS_URL ? "redis" : "off"}, embeddings=${embedder?.model ?? "off"})`);
+  console.log(`[server] listening on http://localhost:${env.PORT} (llm=${llm.name}, telegram=${tg ? "on" : "off"}, cache=${env.REDIS_URL ? "redis" : "off"}, embeddings=${embedder?.model ?? "off"}, keep-awake=${stopKeepAwake ? `${keepAwakeMs / 60000}min` : "off"})`);
 });
 
 let stopScheduler: (() => void) | null = null;
+const stopWatchdog: Array<() => void> = [];
+const keepAwakeMs = env.KEEP_AWAKE_INTERVAL_MS ?? (env.RENDER_EXTERNAL_URL ? 10 * 60_000 : 0);
+const stopKeepAwake = publicUrl && keepAwakeMs > 0 ? startKeepAwake(publicUrl, keepAwakeMs) : null;
 if (tg) {
-  // Point Telegram at this server on every boot (idempotent) and publish the command menu.
-  const publicUrl = env.PUBLIC_URL ?? env.RENDER_EXTERNAL_URL;
-  if (publicUrl) {
+  // Point Telegram at this server on every boot (idempotent), then keep checking it: the watchdog
+  // re-registers the webhook if it drifts or Telegram reports delivery errors, and reports on /health.
+  if (publicUrl && watchdog) {
     tg.client
       .setWebhook(`${publicUrl.replace(/\/$/, "")}${TELEGRAM_WEBHOOK_PATH}`, tg.secret)
       .then(() => console.log("[telegram] webhook registered"))
-      .catch((err) => console.error("[telegram] webhook registration failed:", err.message));
+      .catch((err) => console.error("[telegram] webhook registration failed:", err.message))
+      .finally(() => stopWatchdog.push(watchdog.start(env.TELEGRAM_WATCHDOG_INTERVAL_MS)));
+  } else {
+    console.warn("[telegram] no PUBLIC_URL/RENDER_EXTERNAL_URL: webhook not registered");
   }
   tg.client.setMyCommands(BOT_COMMANDS).catch((err) => console.error("[telegram] setMyCommands failed:", err.message));
 
@@ -85,6 +100,8 @@ if (tg) {
 
 async function shutdown() {
   stopScheduler?.();
+  stopWatchdog.forEach((s) => s());
+  stopKeepAwake?.();
   server.close();
   await chat.idle();
   await cache.close();

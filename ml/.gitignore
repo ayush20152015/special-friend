@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+data/processed/*.jsonl
+# Fine-tuned encoder weights are large; only head checkpoints are versioned.
+artifacts/**/encoder.safetensors

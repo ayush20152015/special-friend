@@ -1,0 +1,131 @@
+{
+  "config": {
+    "model_version": "behaviour-v0-baseline-xlmr",
+    "encoder": "FacebookAI/xlm-roberta-base",
+    "encoder_revision": "e73636d4f797dec63c3081bb6ed5c7b0bb3f2089",
+    "max_length": 128,
+    "max_turns": 6,
+    "proj_dim": 256,
+    "dropout": 0.2,
+    "batch_size": 16,
+    "epochs": 60,
+    "patience": 8,
+    "head_lr": 0.001,
+    "encoder_lr": 2e-05,
+    "weight_decay": 0.01,
+    "unfreeze_top_layers": 0,
+    "seed": 13,
+    "split": [
+      0.8,
+      0.1,
+      0.1
+    ],
+    "loss_weights": {},
+    "emotion_threshold": 0.5,
+    "intent_threshold": 0.5,
+    "confidence_threshold": 0.35,
+    "untrained_head_defaults": {
+      "diversity": 0.3
+    },
+    "training_mode": "research"
+  },
+  "labels_version": "labels-v1",
+  "labels": {
+    "user_emotion": [
+      "happy",
+      "sad",
+      "angry",
+      "anxious",
+      "excited",
+      "lonely",
+      "confused",
+      "neutral",
+      "frustrated",
+      "disappointed",
+      "grateful",
+      "embarrassed"
+    ],
+    "user_intent": [
+      "sharing",
+      "asking",
+      "venting",
+      "joking",
+      "seeking_advice",
+      "affection",
+      "greeting",
+      "goodbye",
+      "requesting_space",
+      "correcting_memory",
+      "giving_feedback"
+    ],
+    "response_intent": [
+      "emotional_support",
+      "casual_chat",
+      "celebration",
+      "playful_banter",
+      "romantic_response",
+      "ask_followup",
+      "give_advice",
+      "apologize",
+      "disagree_respectfully",
+      "comfort",
+      "share_character_story"
+    ],
+    "urgency": [
+      "low",
+      "medium",
+      "high"
+    ],
+    "regression": [
+      "emotion_intensity",
+      "empathy",
+      "playfulness",
+      "romance",
+      "teasing",
+      "curiosity",
+      "expressiveness",
+      "diversity"
+    ]
+  },
+  "temperature": 1.0739994049072266,
+  "heads_sha256": "6e0a1bd7fedeb1b56b0cab68900b9946b0325a5ca06aeabb66800dafaddfdc6d",
+  "trained_on": "train split of sf_seed_v1",
+  "licence_warnings": [
+    "sf_seed_v1: labels are llm_proposed (not human-reviewed); model is research-only"
+  ],
+  "headline": {
+    "validation": {
+      "n": 19,
+      "emotion_macro_f1": 0.3336,
+      "intent_macro_f1": 0.5382,
+      "response_intent_accuracy": 0.6842,
+      "response_intent_macro_f1": 0.6557,
+      "urgency_accuracy": 0.7368,
+      "regression_mean_mae": 0.082,
+      "ece_after_calibration": 0.2018,
+      "fallback_rate": 0.1053
+    },
+    "test": {
+      "n": 23,
+      "emotion_macro_f1": 0.3228,
+      "intent_macro_f1": 0.4101,
+      "response_intent_accuracy": 0.7826,
+      "response_intent_macro_f1": 0.7182,
+      "urgency_accuracy": 0.913,
+      "regression_mean_mae": 0.1184,
+      "ece_after_calibration": 0.1655,
+      "fallback_rate": 0.0435
+    },
+    "heldout_hinglish": {
+      "n": 62,
+      "emotion_macro_f1": 0.2279,
+      "intent_macro_f1": 0.4541,
+      "response_intent_accuracy": 0.6613,
+      "response_intent_macro_f1": 0.6507,
+      "urgency_accuracy": 0.8387,
+      "regression_mean_mae": 0.1095,
+      "ece_after_calibration": 0.125,
+      "fallback_rate": 0.1129
+    }
+  }
+}

@@ -1,0 +1,2334 @@
+{
+  "model_version": "behaviour-v0-baseline-xlmr",
+  "encoder": "FacebookAI/xlm-roberta-base",
+  "encoder_revision": "e73636d4f797dec63c3081bb6ed5c7b0bb3f2089",
+  "training_mode": "research",
+  "best_epoch": 11,
+  "epochs_run": 19,
+  "temperature": 1.074,
+  "task_loss_share": {
+    "emotion": 0.1694,
+    "intent": 0.1331,
+    "response": 0.298,
+    "urgency": 0.1101,
+    "emotion_intensity": 0.0402,
+    "empathy": 0.0417,
+    "playfulness": 0.0531,
+    "romance": 0.0333,
+    "teasing": 0.0408,
+    "curiosity": 0.0444,
+    "expressiveness": 0.0359,
+    "diversity": 0.0
+  },
+  "headline": {
+    "validation": {
+      "n": 19,
+      "emotion_macro_f1": 0.3336,
+      "intent_macro_f1": 0.5382,
+      "response_intent_accuracy": 0.6842,
+      "response_intent_macro_f1": 0.6557,
+      "urgency_accuracy": 0.7368,
+      "regression_mean_mae": 0.082,
+      "ece_after_calibration": 0.2018,
+      "fallback_rate": 0.1053
+    },
+    "test": {
+      "n": 23,
+      "emotion_macro_f1": 0.3228,
+      "intent_macro_f1": 0.4101,
+      "response_intent_accuracy": 0.7826,
+      "response_intent_macro_f1": 0.7182,
+      "urgency_accuracy": 0.913,
+      "regression_mean_mae": 0.1184,
+      "ece_after_calibration": 0.1655,
+      "fallback_rate": 0.0435
+    },
+    "heldout_hinglish": {
+      "n": 62,
+      "emotion_macro_f1": 0.2279,
+      "intent_macro_f1": 0.4541,
+      "response_intent_accuracy": 0.6613,
+      "response_intent_macro_f1": 0.6507,
+      "urgency_accuracy": 0.8387,
+      "regression_mean_mae": 0.1095,
+      "ece_after_calibration": 0.125,
+      "fallback_rate": 0.1129
+    }
+  },
+  "evaluations": {
+    "validation": {
+      "n": 19,
+      "user_emotion": {
+        "n": 19,
+        "macro_f1": 0.3336,
+        "macro_f1_classes": 11,
+        "micro_f1": 0.549,
+        "exact_match": 0.4211,
+        "per_class": {
+          "happy": {
+            "precision": 0.6667,
+            "recall": 0.5,
+            "f1": 0.5714,
+            "support": 4
+          },
+          "sad": {
+            "precision": 0.6667,
+            "recall": 0.5,
+            "f1": 0.5714,
+            "support": 4
+          },
+          "angry": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "anxious": {
+            "precision": 1.0,
+            "recall": 0.25,
+            "f1": 0.4,
+            "support": 4
+          },
+          "excited": {
+            "precision": 1.0,
+            "recall": 0.3333,
+            "f1": 0.5,
+            "support": 3
+          },
+          "lonely": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "confused": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "neutral": {
+            "precision": 0.625,
+            "recall": 1.0,
+            "f1": 0.7692,
+            "support": 5
+          },
+          "frustrated": {
+            "precision": 1.0,
+            "recall": 0.75,
+            "f1": 0.8571,
+            "support": 4
+          },
+          "disappointed": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 3
+          },
+          "grateful": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 0
+          },
+          "embarrassed": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          }
+        }
+      },
+      "user_intent": {
+        "n": 19,
+        "macro_f1": 0.5382,
+        "macro_f1_classes": 8,
+        "micro_f1": 0.7442,
+        "exact_match": 0.6316,
+        "per_class": {
+          "sharing": {
+            "precision": 0.5455,
+            "recall": 1.0,
+            "f1": 0.7059,
+            "support": 6
+          },
+          "asking": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 3
+          },
+          "venting": {
+            "precision": 1.0,
+            "recall": 0.6667,
+            "f1": 0.8,
+            "support": 6
+          },
+          "joking": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "seeking_advice": {
+            "precision": 1.0,
+            "recall": 0.6667,
+            "f1": 0.8,
+            "support": 3
+          },
+          "affection": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 0
+          },
+          "greeting": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 0
+          },
+          "goodbye": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "requesting_space": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 0
+          },
+          "correcting_memory": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "giving_feedback": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 1
+          }
+        }
+      },
+      "response_intent": {
+        "n": 19,
+        "accuracy": 0.6842,
+        "macro_f1": 0.6557,
+        "macro_f1_classes": 10,
+        "per_class": {
+          "emotional_support": {
+            "precision": 1.0,
+            "recall": 0.75,
+            "f1": 0.8571,
+            "support": 4
+          },
+          "casual_chat": {
+            "precision": 0.5,
+            "recall": 1.0,
+            "f1": 0.6667,
+            "support": 1
+          },
+          "celebration": {
+            "precision": 0.5,
+            "recall": 0.3333,
+            "f1": 0.4,
+            "support": 3
+          },
+          "playful_banter": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "romantic_response": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 0
+          },
+          "ask_followup": {
+            "precision": 0.3333,
+            "recall": 1.0,
+            "f1": 0.5,
+            "support": 1
+          },
+          "give_advice": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 2
+          },
+          "apologize": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 1
+          },
+          "disagree_respectfully": {
+            "precision": 0.5,
+            "recall": 1.0,
+            "f1": 0.6667,
+            "support": 1
+          },
+          "comfort": {
+            "precision": 1.0,
+            "recall": 0.5,
+            "f1": 0.6667,
+            "support": 2
+          },
+          "share_character_story": {
+            "precision": 1.0,
+            "recall": 0.6667,
+            "f1": 0.8,
+            "support": 3
+          }
+        },
+        "confusion_matrix": {
+          "labels": [
+            "emotional_support",
+            "casual_chat",
+            "celebration",
+            "playful_banter",
+            "romantic_response",
+            "ask_followup",
+            "give_advice",
+            "apologize",
+            "disagree_respectfully",
+            "comfort",
+            "share_character_story"
+          ],
+          "rows_true_cols_pred": [
+            [
+              3,
+              0,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              1,
+              1,
+              0,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              2,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              0,
+              2
+            ]
+          ]
+        }
+      },
+      "urgency": {
+        "n": 19,
+        "accuracy": 0.7368,
+        "macro_f1": 0.2917,
+        "macro_f1_classes": 3,
+        "per_class": {
+          "low": {
+            "precision": 0.875,
+            "recall": 0.875,
+            "f1": 0.875,
+            "support": 16
+          },
+          "medium": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 2
+          },
+          "high": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          }
+        },
+        "confusion_matrix": {
+          "labels": [
+            "low",
+            "medium",
+            "high"
+          ],
+          "rows_true_cols_pred": [
+            [
+              14,
+              2,
+              0
+            ],
+            [
+              2,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ]
+          ]
+        }
+      },
+      "regression": {
+        "emotion_intensity": {
+          "n": 19,
+          "mae": 0.0969,
+          "label_mean": 0.5474,
+          "label_std": 0.2643,
+          "pred_mean": 0.5192,
+          "pred_std": 0.2398,
+          "mae_constant_baseline": 0.2291
+        },
+        "empathy": {
+          "n": 19,
+          "mae": 0.0579,
+          "label_mean": 0.6342,
+          "label_std": 0.2323,
+          "pred_mean": 0.6325,
+          "pred_std": 0.2188,
+          "mae_constant_baseline": 0.2114
+        },
+        "playfulness": {
+          "n": 19,
+          "mae": 0.1091,
+          "label_mean": 0.2868,
+          "label_std": 0.264,
+          "pred_mean": 0.2266,
+          "pred_std": 0.193,
+          "mae_constant_baseline": 0.2427
+        },
+        "romance": {
+          "n": 16,
+          "mae": 0.0265,
+          "label_mean": 0.05,
+          "label_std": 0.0468,
+          "pred_mean": 0.0411,
+          "pred_std": 0.0404,
+          "mae_constant_baseline": 0.0375
+        },
+        "teasing": {
+          "n": 19,
+          "mae": 0.0752,
+          "label_mean": 0.0895,
+          "label_std": 0.1619,
+          "pred_mean": 0.0762,
+          "pred_std": 0.0969,
+          "mae_constant_baseline": 0.1036
+        },
+        "curiosity": {
+          "n": 19,
+          "mae": 0.1185,
+          "label_mean": 0.5053,
+          "label_std": 0.1317,
+          "pred_mean": 0.5608,
+          "pred_std": 0.1562,
+          "mae_constant_baseline": 0.0903
+        },
+        "expressiveness": {
+          "n": 16,
+          "mae": 0.0902,
+          "label_mean": 0.6,
+          "label_std": 0.1414,
+          "pred_mean": 0.5416,
+          "pred_std": 0.1223,
+          "mae_constant_baseline": 0.1125
+        },
+        "diversity": {
+          "n": 0,
+          "mae": null
+        }
+      },
+      "calibration": {
+        "temperature": 1.074,
+        "before": {
+          "ece": 0.1704,
+          "reliability": [
+            {
+              "bin": "0.2-0.3",
+              "n": 1,
+              "accuracy": 0.0,
+              "confidence": 0.2281
+            },
+            {
+              "bin": "0.3-0.4",
+              "n": 2,
+              "accuracy": 0.5,
+              "confidence": 0.3807
+            },
+            {
+              "bin": "0.4-0.5",
+              "n": 1,
+              "accuracy": 0.0,
+              "confidence": 0.4746
+            },
+            {
+              "bin": "0.5-0.6",
+              "n": 2,
+              "accuracy": 0.5,
+              "confidence": 0.5601
+            },
+            {
+              "bin": "0.6-0.7",
+              "n": 1,
+              "accuracy": 0.0,
+              "confidence": 0.6574
+            },
+            {
+              "bin": "0.7-0.8",
+              "n": 2,
+              "accuracy": 1.0,
+              "confidence": 0.7803
+            },
+            {
+              "bin": "0.8-0.9",
+              "n": 2,
+              "accuracy": 0.5,
+              "confidence": 0.8534
+            },
+            {
+              "bin": "0.9-1.0",
+              "n": 8,
+              "accuracy": 1.0,
+              "confidence": 0.9533
+            }
+          ]
+        },
+        "after": {
+          "ece": 0.2018,
+          "reliability": [
+            {
+              "bin": "0.2-0.3",
+              "n": 1,
+              "accuracy": 0.0,
+              "confidence": 0.2195
+            },
+            {
+              "bin": "0.3-0.4",
+              "n": 2,
+              "accuracy": 0.5,
+              "confidence": 0.3569
+            },
+            {
+              "bin": "0.4-0.5",
+              "n": 2,
+              "accuracy": 0.5,
+              "confidence": 0.4806
+            },
+            {
+              "bin": "0.5-0.6",
+              "n": 1,
+              "accuracy": 0.0,
+              "confidence": 0.5649
+            },
+            {
+              "bin": "0.6-0.7",
+              "n": 1,
+              "accuracy": 0.0,
+              "confidence": 0.6231
+            },
+            {
+              "bin": "0.7-0.8",
+              "n": 3,
+              "accuracy": 1.0,
+              "confidence": 0.7566
+            },
+            {
+              "bin": "0.8-0.9",
+              "n": 1,
+              "accuracy": 0.0,
+              "confidence": 0.8731
+            },
+            {
+              "bin": "0.9-1.0",
+              "n": 8,
+              "accuracy": 1.0,
+              "confidence": 0.9378
+            }
+          ]
+        }
+      },
+      "fallback": {
+        "threshold": 0.35,
+        "rate": 0.1053,
+        "accuracy_when_confident": 0.7059,
+        "accuracy_when_fallback": 0.5
+      }
+    },
+    "test": {
+      "n": 23,
+      "user_emotion": {
+        "n": 23,
+        "macro_f1": 0.3228,
+        "macro_f1_classes": 9,
+        "micro_f1": 0.5614,
+        "exact_match": 0.3478,
+        "per_class": {
+          "happy": {
+            "precision": 0.7273,
+            "recall": 0.6154,
+            "f1": 0.6667,
+            "support": 13
+          },
+          "sad": {
+            "precision": 0.3333,
+            "recall": 1.0,
+            "f1": 0.5,
+            "support": 1
+          },
+          "angry": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 0
+          },
+          "anxious": {
+            "precision": 1.0,
+            "recall": 0.3333,
+            "f1": 0.5,
+            "support": 3
+          },
+          "excited": {
+            "precision": 1.0,
+            "recall": 0.4,
+            "f1": 0.5714,
+            "support": 5
+          },
+          "lonely": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 0
+          },
+          "confused": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 0
+          },
+          "neutral": {
+            "precision": 0.5714,
+            "recall": 0.8,
+            "f1": 0.6667,
+            "support": 5
+          },
+          "frustrated": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 2
+          },
+          "disappointed": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "grateful": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "embarrassed": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          }
+        }
+      },
+      "user_intent": {
+        "n": 23,
+        "macro_f1": 0.4101,
+        "macro_f1_classes": 9,
+        "micro_f1": 0.6429,
+        "exact_match": 0.3478,
+        "per_class": {
+          "sharing": {
+            "precision": 0.7692,
+            "recall": 0.9091,
+            "f1": 0.8333,
+            "support": 11
+          },
+          "asking": {
+            "precision": 0.75,
+            "recall": 0.6,
+            "f1": 0.6667,
+            "support": 5
+          },
+          "venting": {
+            "precision": 0.5,
+            "recall": 1.0,
+            "f1": 0.6667,
+            "support": 1
+          },
+          "joking": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 2
+          },
+          "seeking_advice": {
+            "precision": 0.5,
+            "recall": 1.0,
+            "f1": 0.6667,
+            "support": 1
+          },
+          "affection": {
+            "precision": 1.0,
+            "recall": 0.75,
+            "f1": 0.8571,
+            "support": 4
+          },
+          "greeting": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 2
+          },
+          "goodbye": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 2
+          },
+          "requesting_space": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 0
+          },
+          "correcting_memory": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "giving_feedback": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 0
+          }
+        }
+      },
+      "response_intent": {
+        "n": 23,
+        "accuracy": 0.7826,
+        "macro_f1": 0.7182,
+        "macro_f1_classes": 9,
+        "per_class": {
+          "emotional_support": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "casual_chat": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 5
+          },
+          "celebration": {
+            "precision": 1.0,
+            "recall": 0.6,
+            "f1": 0.75,
+            "support": 5
+          },
+          "playful_banter": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 0
+          },
+          "romantic_response": {
+            "precision": 1.0,
+            "recall": 0.75,
+            "f1": 0.8571,
+            "support": 4
+          },
+          "ask_followup": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 1
+          },
+          "give_advice": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 1
+          },
+          "apologize": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "disagree_respectfully": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 0
+          },
+          "comfort": {
+            "precision": 0.75,
+            "recall": 1.0,
+            "f1": 0.8571,
+            "support": 3
+          },
+          "share_character_story": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 2
+          }
+        },
+        "confusion_matrix": {
+          "labels": [
+            "emotional_support",
+            "casual_chat",
+            "celebration",
+            "playful_banter",
+            "romantic_response",
+            "ask_followup",
+            "give_advice",
+            "apologize",
+            "disagree_respectfully",
+            "comfort",
+            "share_character_story"
+          ],
+          "rows_true_cols_pred": [
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              5,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              3,
+              2,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              3,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              3,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              2
+            ]
+          ]
+        }
+      },
+      "urgency": {
+        "n": 23,
+        "accuracy": 0.913,
+        "macro_f1": 0.547,
+        "macro_f1_classes": 3,
+        "per_class": {
+          "low": {
+            "precision": 1.0,
+            "recall": 0.95,
+            "f1": 0.9744,
+            "support": 20
+          },
+          "medium": {
+            "precision": 0.5,
+            "recall": 1.0,
+            "f1": 0.6667,
+            "support": 2
+          },
+          "high": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          }
+        },
+        "confusion_matrix": {
+          "labels": [
+            "low",
+            "medium",
+            "high"
+          ],
+          "rows_true_cols_pred": [
+            [
+              19,
+              1,
+              0
+            ],
+            [
+              0,
+              2,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ]
+          ]
+        }
+      },
+      "regression": {
+        "emotion_intensity": {
+          "n": 23,
+          "mae": 0.1463,
+          "label_mean": 0.5217,
+          "label_std": 0.2583,
+          "pred_mean": 0.4873,
+          "pred_std": 0.2369,
+          "mae_constant_baseline": 0.2246
+        },
+        "empathy": {
+          "n": 23,
+          "mae": 0.111,
+          "label_mean": 0.5717,
+          "label_std": 0.1933,
+          "pred_mean": 0.5771,
+          "pred_std": 0.2095,
+          "mae_constant_baseline": 0.1507
+        },
+        "playfulness": {
+          "n": 23,
+          "mae": 0.1318,
+          "label_mean": 0.4109,
+          "label_std": 0.2074,
+          "pred_mean": 0.3587,
+          "pred_std": 0.2559,
+          "mae_constant_baseline": 0.1703
+        },
+        "romance": {
+          "n": 15,
+          "mae": 0.1104,
+          "label_mean": 0.2433,
+          "label_std": 0.3103,
+          "pred_mean": 0.1928,
+          "pred_std": 0.2437,
+          "mae_constant_baseline": 0.2702
+        },
+        "teasing": {
+          "n": 23,
+          "mae": 0.087,
+          "label_mean": 0.1304,
+          "label_std": 0.112,
+          "pred_mean": 0.1335,
+          "pred_std": 0.1627,
+          "mae_constant_baseline": 0.0979
+        },
+        "curiosity": {
+          "n": 23,
+          "mae": 0.1581,
+          "label_mean": 0.4848,
+          "label_std": 0.1802,
+          "pred_mean": 0.5246,
+          "pred_std": 0.1846,
+          "mae_constant_baseline": 0.1316
+        },
+        "expressiveness": {
+          "n": 22,
+          "mae": 0.0841,
+          "label_mean": 0.65,
+          "label_std": 0.1672,
+          "pred_mean": 0.5979,
+          "pred_std": 0.1177,
+          "mae_constant_baseline": 0.1545
+        },
+        "diversity": {
+          "n": 0,
+          "mae": null
+        }
+      },
+      "calibration": {
+        "temperature": 1.074,
+        "before": {
+          "ece": 0.1871,
+          "reliability": [
+            {
+              "bin": "0.3-0.4",
+              "n": 1,
+              "accuracy": 1.0,
+              "confidence": 0.3539
+            },
+            {
+              "bin": "0.4-0.5",
+              "n": 3,
+              "accuracy": 0.6667,
+              "confidence": 0.4535
+            },
+            {
+              "bin": "0.5-0.6",
+              "n": 5,
+              "accuracy": 0.8,
+              "confidence": 0.5445
+            },
+            {
+              "bin": "0.6-0.7",
+              "n": 4,
+              "accuracy": 0.75,
+              "confidence": 0.659
+            },
+            {
+              "bin": "0.7-0.8",
+              "n": 2,
+              "accuracy": 0.5,
+              "confidence": 0.7527
+            },
+            {
+              "bin": "0.8-0.9",
+              "n": 3,
+              "accuracy": 0.6667,
+              "confidence": 0.8669
+            },
+            {
+              "bin": "0.9-1.0",
+              "n": 5,
+              "accuracy": 1.0,
+              "confidence": 0.9458
+            }
+          ]
+        },
+        "after": {
+          "ece": 0.1655,
+          "reliability": [
+            {
+              "bin": "0.3-0.4",
+              "n": 2,
+              "accuracy": 0.5,
+              "confidence": 0.3637
+            },
+            {
+              "bin": "0.4-0.5",
+              "n": 4,
+              "accuracy": 0.75,
+              "confidence": 0.4704
+            },
+            {
+              "bin": "0.5-0.6",
+              "n": 3,
+              "accuracy": 1.0,
+              "confidence": 0.5495
+            },
+            {
+              "bin": "0.6-0.7",
+              "n": 5,
+              "accuracy": 0.6,
+              "confidence": 0.6359
+            },
+            {
+              "bin": "0.7-0.8",
+              "n": 1,
+              "accuracy": 1.0,
+              "confidence": 0.7614
+            },
+            {
+              "bin": "0.8-0.9",
+              "n": 4,
+              "accuracy": 0.75,
+              "confidence": 0.8498
+            },
+            {
+              "bin": "0.9-1.0",
+              "n": 4,
+              "accuracy": 1.0,
+              "confidence": 0.9383
+            }
+          ]
+        }
+      },
+      "fallback": {
+        "threshold": 0.35,
+        "rate": 0.0435,
+        "accuracy_when_confident": 0.7727,
+        "accuracy_when_fallback": 1.0
+      }
+    },
+    "heldout_hinglish": {
+      "n": 62,
+      "user_emotion": {
+        "n": 62,
+        "macro_f1": 0.2279,
+        "macro_f1_classes": 12,
+        "micro_f1": 0.4605,
+        "exact_match": 0.2742,
+        "per_class": {
+          "happy": {
+            "precision": 0.7778,
+            "recall": 0.7368,
+            "f1": 0.7568,
+            "support": 19
+          },
+          "sad": {
+            "precision": 0.4667,
+            "recall": 0.7,
+            "f1": 0.56,
+            "support": 10
+          },
+          "angry": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "anxious": {
+            "precision": 0.5,
+            "recall": 0.2,
+            "f1": 0.2857,
+            "support": 10
+          },
+          "excited": {
+            "precision": 1.0,
+            "recall": 0.1429,
+            "f1": 0.25,
+            "support": 7
+          },
+          "lonely": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 4
+          },
+          "confused": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 7
+          },
+          "neutral": {
+            "precision": 0.4667,
+            "recall": 0.5,
+            "f1": 0.4828,
+            "support": 14
+          },
+          "frustrated": {
+            "precision": 0.3636,
+            "recall": 0.4444,
+            "f1": 0.4,
+            "support": 9
+          },
+          "disappointed": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 3
+          },
+          "grateful": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 2
+          },
+          "embarrassed": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 2
+          }
+        }
+      },
+      "user_intent": {
+        "n": 62,
+        "macro_f1": 0.4541,
+        "macro_f1_classes": 11,
+        "micro_f1": 0.6525,
+        "exact_match": 0.5,
+        "per_class": {
+          "sharing": {
+            "precision": 0.6364,
+            "recall": 0.875,
+            "f1": 0.7368,
+            "support": 24
+          },
+          "asking": {
+            "precision": 0.5455,
+            "recall": 0.5,
+            "f1": 0.5217,
+            "support": 12
+          },
+          "venting": {
+            "precision": 0.5714,
+            "recall": 0.5,
+            "f1": 0.5333,
+            "support": 8
+          },
+          "joking": {
+            "precision": 0.75,
+            "recall": 0.5,
+            "f1": 0.6,
+            "support": 6
+          },
+          "seeking_advice": {
+            "precision": 0.8333,
+            "recall": 0.625,
+            "f1": 0.7143,
+            "support": 8
+          },
+          "affection": {
+            "precision": 1.0,
+            "recall": 0.8,
+            "f1": 0.8889,
+            "support": 5
+          },
+          "greeting": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "goodbye": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 1
+          },
+          "requesting_space": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 2
+          },
+          "correcting_memory": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 3
+          },
+          "giving_feedback": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 3
+          }
+        }
+      },
+      "response_intent": {
+        "n": 62,
+        "accuracy": 0.6613,
+        "macro_f1": 0.6507,
+        "macro_f1_classes": 11,
+        "per_class": {
+          "emotional_support": {
+            "precision": 0.5,
+            "recall": 0.4286,
+            "f1": 0.4615,
+            "support": 7
+          },
+          "casual_chat": {
+            "precision": 0.8,
+            "recall": 0.5,
+            "f1": 0.6154,
+            "support": 8
+          },
+          "celebration": {
+            "precision": 1.0,
+            "recall": 0.4286,
+            "f1": 0.6,
+            "support": 7
+          },
+          "playful_banter": {
+            "precision": 0.75,
+            "recall": 0.6,
+            "f1": 0.6667,
+            "support": 5
+          },
+          "romantic_response": {
+            "precision": 0.75,
+            "recall": 0.75,
+            "f1": 0.75,
+            "support": 4
+          },
+          "ask_followup": {
+            "precision": 0.6667,
+            "recall": 1.0,
+            "f1": 0.8,
+            "support": 6
+          },
+          "give_advice": {
+            "precision": 0.8333,
+            "recall": 0.8333,
+            "f1": 0.8333,
+            "support": 6
+          },
+          "apologize": {
+            "precision": 0.6667,
+            "recall": 1.0,
+            "f1": 0.8,
+            "support": 4
+          },
+          "disagree_respectfully": {
+            "precision": 0.25,
+            "recall": 0.25,
+            "f1": 0.25,
+            "support": 4
+          },
+          "comfort": {
+            "precision": 0.625,
+            "recall": 0.8333,
+            "f1": 0.7143,
+            "support": 6
+          },
+          "share_character_story": {
+            "precision": 0.5714,
+            "recall": 0.8,
+            "f1": 0.6667,
+            "support": 5
+          }
+        },
+        "confusion_matrix": {
+          "labels": [
+            "emotional_support",
+            "casual_chat",
+            "celebration",
+            "playful_banter",
+            "romantic_response",
+            "ask_followup",
+            "give_advice",
+            "apologize",
+            "disagree_respectfully",
+            "comfort",
+            "share_character_story"
+          ],
+          "rows_true_cols_pred": [
+            [
+              3,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              1,
+              1,
+              1,
+              0
+            ],
+            [
+              1,
+              4,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              2,
+              0
+            ],
+            [
+              0,
+              1,
+              3,
+              1,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              1
+            ],
+            [
+              1,
+              0,
+              0,
+              3,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              3,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              6,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              5,
+              0,
+              0,
+              0,
+              1
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              4,
+              0,
+              0,
+              0
+            ],
+            [
+              1,
+              0,
+              0,
+              0,
+              0,
+              1,
+              1,
+              0,
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              5,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              4
+            ]
+          ]
+        }
+      },
+      "urgency": {
+        "n": 62,
+        "accuracy": 0.8387,
+        "macro_f1": 0.4084,
+        "macro_f1_classes": 3,
+        "per_class": {
+          "low": {
+            "precision": 0.9259,
+            "recall": 0.9091,
+            "f1": 0.9174,
+            "support": 55
+          },
+          "medium": {
+            "precision": 0.25,
+            "recall": 0.4,
+            "f1": 0.3077,
+            "support": 5
+          },
+          "high": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 2
+          }
+        },
+        "confusion_matrix": {
+          "labels": [
+            "low",
+            "medium",
+            "high"
+          ],
+          "rows_true_cols_pred": [
+            [
+              50,
+              5,
+              0
+            ],
+            [
+              3,
+              2,
+              0
+            ],
+            [
+              1,
+              1,
+              0
+            ]
+          ]
+        }
+      },
+      "regression": {
+        "emotion_intensity": {
+          "n": 62,
+          "mae": 0.1312,
+          "label_mean": 0.504,
+          "label_std": 0.2235,
+          "pred_mean": 0.521,
+          "pred_std": 0.1818,
+          "mae_constant_baseline": 0.1824
+        },
+        "empathy": {
+          "n": 62,
+          "mae": 0.1295,
+          "label_mean": 0.5976,
+          "label_std": 0.2107,
+          "pred_mean": 0.6435,
+          "pred_std": 0.199,
+          "mae_constant_baseline": 0.1704
+        },
+        "playfulness": {
+          "n": 62,
+          "mae": 0.1372,
+          "label_mean": 0.3073,
+          "label_std": 0.2719,
+          "pred_mean": 0.2492,
+          "pred_std": 0.2233,
+          "mae_constant_baseline": 0.2416
+        },
+        "romance": {
+          "n": 48,
+          "mae": 0.0589,
+          "label_mean": 0.1,
+          "label_std": 0.2031,
+          "pred_mean": 0.0911,
+          "pred_std": 0.1839,
+          "mae_constant_baseline": 0.1146
+        },
+        "teasing": {
+          "n": 62,
+          "mae": 0.0881,
+          "label_mean": 0.1161,
+          "label_std": 0.1953,
+          "pred_mean": 0.0888,
+          "pred_std": 0.1375,
+          "mae_constant_baseline": 0.1368
+        },
+        "curiosity": {
+          "n": 62,
+          "mae": 0.1188,
+          "label_mean": 0.5073,
+          "label_std": 0.1862,
+          "pred_mean": 0.5245,
+          "pred_std": 0.1358,
+          "mae_constant_baseline": 0.1271
+        },
+        "expressiveness": {
+          "n": 52,
+          "mae": 0.103,
+          "label_mean": 0.601,
+          "label_std": 0.1766,
+          "pred_mean": 0.5619,
+          "pred_std": 0.1182,
+          "mae_constant_baseline": 0.1493
+        },
+        "diversity": {
+          "n": 0,
+          "mae": null
+        }
+      },
+      "calibration": {
+        "temperature": 1.074,
+        "before": {
+          "ece": 0.1118,
+          "reliability": [
+            {
+              "bin": "0.3-0.4",
+              "n": 9,
+              "accuracy": 0.4444,
+              "confidence": 0.3437
+            },
+            {
+              "bin": "0.4-0.5",
+              "n": 9,
+              "accuracy": 0.3333,
+              "confidence": 0.4293
+            },
+            {
+              "bin": "0.5-0.6",
+              "n": 10,
+              "accuracy": 0.6,
+              "confidence": 0.5503
+            },
+            {
+              "bin": "0.6-0.7",
+              "n": 9,
+              "accuracy": 0.8889,
+              "confidence": 0.6528
+            },
+            {
+              "bin": "0.7-0.8",
+              "n": 4,
+              "accuracy": 0.5,
+              "confidence": 0.7415
+            },
+            {
+              "bin": "0.8-0.9",
+              "n": 7,
+              "accuracy": 0.7143,
+              "confidence": 0.8596
+            },
+            {
+              "bin": "0.9-1.0",
+              "n": 14,
+              "accuracy": 0.9286,
+              "confidence": 0.9683
+            }
+          ]
+        },
+        "after": {
+          "ece": 0.125,
+          "reliability": [
+            {
+              "bin": "0.2-0.3",
+              "n": 2,
+              "accuracy": 0.5,
+              "confidence": 0.2965
+            },
+            {
+              "bin": "0.3-0.4",
+              "n": 10,
+              "accuracy": 0.5,
+              "confidence": 0.3521
+            },
+            {
+              "bin": "0.4-0.5",
+              "n": 8,
+              "accuracy": 0.25,
+              "confidence": 0.4354
+            },
+            {
+              "bin": "0.5-0.6",
+              "n": 10,
+              "accuracy": 0.7,
+              "confidence": 0.5452
+            },
+            {
+              "bin": "0.6-0.7",
+              "n": 9,
+              "accuracy": 0.7778,
+              "confidence": 0.6451
+            },
+            {
+              "bin": "0.7-0.8",
+              "n": 2,
+              "accuracy": 0.5,
+              "confidence": 0.7172
+            },
+            {
+              "bin": "0.8-0.9",
+              "n": 7,
+              "accuracy": 0.7143,
+              "confidence": 0.8288
+            },
+            {
+              "bin": "0.9-1.0",
+              "n": 14,
+              "accuracy": 0.9286,
+              "confidence": 0.9575
+            }
+          ]
+        }
+      },
+      "fallback": {
+        "threshold": 0.35,
+        "rate": 0.1129,
+        "accuracy_when_confident": 0.6727,
+        "accuracy_when_fallback": 0.5714
+      }
+    }
+  },
+  "history": [
+    {
+      "epoch": 1,
+      "train_loss": 5.379844246841058,
+      "val_loss": 4.0569586753845215,
+      "val_parts": {
+        "emotion": 0.5208,
+        "intent": 0.4896,
+        "response": 1.8759,
+        "urgency": 0.5582,
+        "emotion_intensity": 0.1204,
+        "empathy": 0.1088,
+        "playfulness": 0.1649,
+        "romance": 0.1572,
+        "teasing": 0.1313,
+        "curiosity": 0.0924,
+        "expressiveness": 0.1166,
+        "diversity": 0.0
+      }
+    },
+    {
+      "epoch": 2,
+      "train_loss": 3.34354687900078,
+      "val_loss": 2.9199957847595215,
+      "val_parts": {
+        "emotion": 0.3801,
+        "intent": 0.3112,
+        "response": 1.4483,
+        "urgency": 0.5484,
+        "emotion_intensity": 0.082,
+        "empathy": 0.056,
+        "playfulness": 0.1141,
+        "romance": 0.013,
+        "teasing": 0.0514,
+        "curiosity": 0.0952,
+        "expressiveness": 0.0944,
+        "diversity": 0.0
+      }
+    },
+    {
+      "epoch": 3,
+      "train_loss": 2.4379616481501882,
+      "val_loss": 2.5374081134796143,
+      "val_parts": {
+        "emotion": 0.3617,
+        "intent": 0.2677,
+        "response": 1.2749,
+        "urgency": 0.4101,
+        "emotion_intensity": 0.0649,
+        "empathy": 0.0675,
+        "playfulness": 0.0866,
+        "romance": 0.013,
+        "teasing": 0.0521,
+        "curiosity": 0.0831,
+        "expressiveness": 0.0609,
+        "diversity": 0.0
+      }
+    },
+    {
+      "epoch": 4,
+      "train_loss": 1.8757149126471542,
+      "val_loss": 2.311349391937256,
+      "val_parts": {
+        "emotion": 0.3319,
+        "intent": 0.2374,
+        "response": 1.1459,
+        "urgency": 0.3457,
+        "emotion_intensity": 0.0685,
+        "empathy": 0.0628,
+        "playfulness": 0.0664,
+        "romance": 0.0174,
+        "teasing": 0.052,
+        "curiosity": 0.0955,
+        "expressiveness": 0.0607,
+        "diversity": 0.0
+      }
+    },
+    {
+      "epoch": 5,
+      "train_loss": 1.46473087043297,
+      "val_loss": 2.2003557682037354,
+      "val_parts": {
+        "emotion": 0.3161,
+        "intent": 0.2178,
+        "response": 1.0516,
+        "urgency": 0.3737,
+        "emotion_intensity": 0.0757,
+        "empathy": 0.0413,
+        "playfulness": 0.0821,
+        "romance": 0.019,
+        "teasing": 0.0551,
+        "curiosity": 0.0835,
+        "expressiveness": 0.0712,
+        "diversity": 0.0
+      }
+    },
+    {
+      "epoch": 6,
+      "train_loss": 1.148953716929366,
+      "val_loss": 2.126478910446167,
+      "val_parts": {
+        "emotion": 0.2993,
+        "intent": 0.2042,
+        "response": 1.0445,
+        "urgency": 0.3678,
+        "emotion_intensity": 0.0593,
+        "empathy": 0.0354,
+        "playfulness": 0.0735,
+        "romance": 0.0151,
+        "teasing": 0.0514,
+        "curiosity": 0.086,
+        "expressiveness": 0.074,
+        "diversity": 0.0
+      }
+    },
+    {
+      "epoch": 7,
+      "train_loss": 0.9197962225937262,
+      "val_loss": 2.187450408935547,
+      "val_parts": {
+        "emotion": 0.2929,
+        "intent": 0.1946,
+        "response": 1.0813,
+        "urgency": 0.3532,
+        "emotion_intensity": 0.0681,
+        "empathy": 0.0496,
+        "playfulness": 0.0943,
+        "romance": 0.0132,
+        "teasing": 0.0551,
+        "curiosity": 0.105,
+        "expressiveness": 0.0569,
+        "diversity": 0.0
+      }
+    },
+    {
+      "epoch": 8,
+      "train_loss": 0.7944289431339357,
+      "val_loss": 2.081942319869995,
+      "val_parts": {
+        "emotion": 0.2878,
+        "intent": 0.1777,
+        "response": 0.9992,
+        "urgency": 0.4041,
+        "emotion_intensity": 0.055,
+        "empathy": 0.0393,
+        "playfulness": 0.1007,
+        "romance": 0.0088,
+        "teasing": 0.0576,
+        "curiosity": 0.0915,
+        "expressiveness": 0.0623,
+        "diversity": 0.0
+      }
+    },
+    {
+      "epoch": 9,
+      "train_loss": 0.6856561143223833,
+      "val_loss": 1.9223030805587769,
+      "val_parts": {
+        "emotion": 0.2773,
+        "intent": 0.1602,
+        "response": 0.9678,
+        "urgency": 0.3295,
+        "emotion_intensity": 0.0635,
+        "empathy": 0.0291,
+        "playfulness": 0.0739,
+        "romance": 0.0082,
+        "teasing": 0.0523,
+        "curiosity": 0.0854,
+        "expressiveness": 0.0397,
+        "diversity": 0.0
+      }
+    },
+    {
+      "epoch": 10,
+      "train_loss": 0.6039403328081456,
+      "val_loss": 2.046851634979248,
+      "val_parts": {
+        "emotion": 0.2752,
+        "intent": 0.1651,
+        "response": 0.9659,
+        "urgency": 0.3476,
+        "emotion_intensity": 0.0642,
+        "empathy": 0.0601,
+        "playfulness": 0.1116,
+        "romance": 0.0081,
+        "teasing": 0.053,
+        "curiosity": 0.11,
+        "expressiveness": 0.0598,
+        "diversity": 0.0
+      }
+    },
+    {
+      "epoch": 11,
+      "train_loss": 0.5395593032604311,
+      "val_loss": 1.8718771934509277,
+      "val_parts": {
+        "emotion": 0.2718,
+        "intent": 0.1543,
+        "response": 0.8971,
+        "urgency": 0.4105,
+        "emotion_intensity": 0.0588,
+        "empathy": 0.0226,
+        "playfulness": 0.0762,
+        "romance": 0.0058,
+        "teasing": 0.0464,
+        "curiosity": 0.0808,
+        "expressiveness": 0.0527,
+        "diversity": 0.0
+      }
+    },
+    {
+      "epoch": 12,
+      "train_loss": 0.5072519924582505,
+      "val_loss": 1.9547216892242432,
+      "val_parts": {
+        "emotion": 0.2685,
+        "intent": 0.1477,
+        "response": 0.9637,
+        "urgency": 0.3962,
+        "emotion_intensity": 0.0637,
+        "empathy": 0.0318,
+        "playfulness": 0.0761,
+        "romance": 0.0067,
+        "teasing": 0.0492,
+        "curiosity": 0.0817,
+        "expressiveness": 0.0675,
+        "diversity": 0.0
+      }
+    },
+    {
+      "epoch": 13,
+      "train_loss": 0.44649506778251835,
+      "val_loss": 2.0947952270507812,
+      "val_parts": {
+        "emotion": 0.2759,
+        "intent": 0.1491,
+        "response": 1.063,
+        "urgency": 0.372,
+        "emotion_intensity": 0.0718,
+        "empathy": 0.0573,
+        "playfulness": 0.0773,
+        "romance": 0.0055,
+        "teasing": 0.055,
+        "curiosity": 0.0877,
+        "expressiveness": 0.0663,
+        "diversity": 0.0
+      }
+    },
+    {
+      "epoch": 14,
+      "train_loss": 0.4275183997503141,
+      "val_loss": 2.0896406173706055,
+      "val_parts": {
+        "emotion": 0.2723,
+        "intent": 0.1482,
+        "response": 1.0262,
+        "urgency": 0.429,
+        "emotion_intensity": 0.0603,
+        "empathy": 0.0427,
+        "playfulness": 0.0765,
+        "romance": 0.0062,
+        "teasing": 0.0555,
+        "curiosity": 0.1035,
+        "expressiveness": 0.0838,
+        "diversity": 0.0
+      }
+    },
+    {
+      "epoch": 15,
+      "train_loss": 0.4043954552673712,
+      "val_loss": 2.0352723598480225,
+      "val_parts": {
+        "emotion": 0.2754,
+        "intent": 0.1499,
+        "response": 1.0198,
+        "urgency": 0.4256,
+        "emotion_intensity": 0.0662,
+        "empathy": 0.0343,
+        "playfulness": 0.0827,
+        "romance": 0.0064,
+        "teasing": 0.0521,
+        "curiosity": 0.0874,
+        "expressiveness": 0.0483,
+        "diversity": 0.0
+      }
+    },
+    {
+      "epoch": 16,
+      "train_loss": 0.3686586247711647,
+      "val_loss": 1.9644526243209839,
+      "val_parts": {
+        "emotion": 0.2763,
+        "intent": 0.1426,
+        "response": 0.9821,
+        "urgency": 0.3675,
+        "emotion_intensity": 0.0644,
+        "empathy": 0.0324,
+        "playfulness": 0.0789,
+        "romance": 0.008,
+        "teasing": 0.0527,
+        "curiosity": 0.0761,
+        "expressiveness": 0.0671,
+        "diversity": 0.0
+      }
+    },
+    {
+      "epoch": 17,
+      "train_loss": 0.34253028580328315,
+      "val_loss": 2.0349040031433105,
+      "val_parts": {
+        "emotion": 0.2917,
+        "intent": 0.1492,
+        "response": 0.9885,
+        "urgency": 0.4383,
+        "emotion_intensity": 0.0685,
+        "empathy": 0.0446,
+        "playfulness": 0.0763,
+        "romance": 0.0072,
+        "teasing": 0.0502,
+        "curiosity": 0.0836,
+        "expressiveness": 0.0558,
+        "diversity": 0.0
+      }
+    },
+    {
+      "epoch": 18,
+      "train_loss": 0.3254754172592628,
+      "val_loss": 2.1124720573425293,
+      "val_parts": {
+        "emotion": 0.2942,
+        "intent": 0.1509,
+        "response": 1.0321,
+        "urgency": 0.4761,
+        "emotion_intensity": 0.0676,
+        "empathy": 0.0404,
+        "playfulness": 0.0866,
+        "romance": 0.0057,
+        "teasing": 0.0521,
+        "curiosity": 0.0866,
+        "expressiveness": 0.0581,
+        "diversity": 0.0
+      }
+    },
+    {
+      "epoch": 19,
+      "train_loss": 0.30567636213651517,
+      "val_loss": 2.0768508911132812,
+      "val_parts": {
+        "emotion": 0.2936,
+        "intent": 0.1448,
+        "response": 1.027,
+        "urgency": 0.4079,
+        "emotion_intensity": 0.072,
+        "empathy": 0.0334,
+        "playfulness": 0.0917,
+        "romance": 0.0065,
+        "teasing": 0.0512,
+        "curiosity": 0.0876,
+        "expressiveness": 0.0651,
+        "diversity": 0.0
+      }
+    }
+  ],
+  "data": {
+    "mode": "research",
+    "input_records": 206,
+    "kept_records": 206,
+    "flagged_duplicates": [],
+    "licence_warnings": [
+      "sf_seed_v1: labels are llm_proposed (not human-reviewed); model is research-only"
+    ],
+    "splits": {
+      "train": {
+        "records": 164,
+        "conversations": 155
+      },
+      "validation": {
+        "records": 19,
+        "conversations": 19
+      },
+      "test": {
+        "records": 23,
+        "conversations": 20
+      }
+    },
+    "heldout": {
+      "records": 62,
+      "conversations": 62
+    },
+    "label_coverage_train": {
+      "user_emotion": 164,
+      "user_intent": 164,
+      "response_intent": 164,
+      "urgency": 164,
+      "emotion_intensity": 164,
+      "empathy": 164,
+      "playfulness": 164,
+      "romance": 134,
+      "teasing": 164,
+      "curiosity": 164,
+      "expressiveness": 140,
+      "diversity": 0
+    },
+    "languages_train": {
+      "en": 63,
+      "hi": 27,
+      "hinglish": 73,
+      "mixed": 1
+    }
+  },
+  "seconds": 7.0
+}

@@ -1,0 +1,251 @@
+{
+  "selected": "behaviour-v0-baseline-muril",
+  "results": {
+    "behaviour-v0-baseline-xlmr": {
+      "encoder": "FacebookAI/xlm-roberta-base",
+      "revision": "e73636d4f797dec63c3081bb6ed5c7b0bb3f2089",
+      "seeds": [
+        13,
+        14,
+        15
+      ],
+      "tokenization_heldout": {
+        "hi": {
+          "tokens_per_word": 1.31,
+          "unk_rate": 0.0
+        },
+        "hinglish": {
+          "tokens_per_word": 1.5,
+          "unk_rate": 0.0016
+        }
+      },
+      "summary": {
+        "validation": {
+          "emotion_macro_f1": {
+            "mean": 0.3548,
+            "std": 0.0166
+          },
+          "intent_macro_f1": {
+            "mean": 0.556,
+            "std": 0.0441
+          },
+          "response_intent_accuracy": {
+            "mean": 0.6842,
+            "std": 0.0
+          },
+          "response_intent_macro_f1": {
+            "mean": 0.6427,
+            "std": 0.0184
+          },
+          "urgency_accuracy": {
+            "mean": 0.807,
+            "std": 0.0656
+          },
+          "regression_mean_mae": {
+            "mean": 0.0835,
+            "std": 0.0012
+          },
+          "ece_after_calibration": {
+            "mean": 0.2036,
+            "std": 0.0388
+          },
+          "fallback_rate": {
+            "mean": 0.1053,
+            "std": 0.0
+          }
+        },
+        "test": {
+          "emotion_macro_f1": {
+            "mean": 0.31,
+            "std": 0.0126
+          },
+          "intent_macro_f1": {
+            "mean": 0.3687,
+            "std": 0.086
+          },
+          "response_intent_accuracy": {
+            "mean": 0.6957,
+            "std": 0.071
+          },
+          "response_intent_macro_f1": {
+            "mean": 0.6037,
+            "std": 0.081
+          },
+          "urgency_accuracy": {
+            "mean": 0.8985,
+            "std": 0.0205
+          },
+          "regression_mean_mae": {
+            "mean": 0.1114,
+            "std": 0.0049
+          },
+          "ece_after_calibration": {
+            "mean": 0.2145,
+            "std": 0.064
+          },
+          "fallback_rate": {
+            "mean": 0.058,
+            "std": 0.0205
+          }
+        },
+        "heldout_hinglish": {
+          "emotion_macro_f1": {
+            "mean": 0.2393,
+            "std": 0.0083
+          },
+          "intent_macro_f1": {
+            "mean": 0.4937,
+            "std": 0.0283
+          },
+          "response_intent_accuracy": {
+            "mean": 0.672,
+            "std": 0.0076
+          },
+          "response_intent_macro_f1": {
+            "mean": 0.6589,
+            "std": 0.0058
+          },
+          "urgency_accuracy": {
+            "mean": 0.8602,
+            "std": 0.0152
+          },
+          "regression_mean_mae": {
+            "mean": 0.1058,
+            "std": 0.0026
+          },
+          "ece_after_calibration": {
+            "mean": 0.1211,
+            "std": 0.0041
+          },
+          "fallback_rate": {
+            "mean": 0.0968,
+            "std": 0.0348
+          }
+        }
+      }
+    },
+    "behaviour-v0-baseline-muril": {
+      "encoder": "google/muril-base-cased",
+      "revision": "afd9f36c7923d54e97903922ff1b260d091d202f",
+      "seeds": [
+        13,
+        14,
+        15
+      ],
+      "tokenization_heldout": {
+        "hi": {
+          "tokens_per_word": 1.21,
+          "unk_rate": 0.0054
+        },
+        "hinglish": {
+          "tokens_per_word": 1.31,
+          "unk_rate": 0.0266
+        }
+      },
+      "summary": {
+        "validation": {
+          "emotion_macro_f1": {
+            "mean": 0.2394,
+            "std": 0.0343
+          },
+          "intent_macro_f1": {
+            "mean": 0.5616,
+            "std": 0.0284
+          },
+          "response_intent_accuracy": {
+            "mean": 0.6316,
+            "std": 0.043
+          },
+          "response_intent_macro_f1": {
+            "mean": 0.585,
+            "std": 0.0468
+          },
+          "urgency_accuracy": {
+            "mean": 0.8421,
+            "std": 0.0
+          },
+          "regression_mean_mae": {
+            "mean": 0.0925,
+            "std": 0.0041
+          },
+          "ece_after_calibration": {
+            "mean": 0.2038,
+            "std": 0.0009
+          },
+          "fallback_rate": {
+            "mean": 0.0702,
+            "std": 0.0248
+          }
+        },
+        "test": {
+          "emotion_macro_f1": {
+            "mean": 0.3235,
+            "std": 0.0513
+          },
+          "intent_macro_f1": {
+            "mean": 0.4133,
+            "std": 0.0301
+          },
+          "response_intent_accuracy": {
+            "mean": 0.7247,
+            "std": 0.0739
+          },
+          "response_intent_macro_f1": {
+            "mean": 0.6164,
+            "std": 0.0565
+          },
+          "urgency_accuracy": {
+            "mean": 0.8985,
+            "std": 0.0205
+          },
+          "regression_mean_mae": {
+            "mean": 0.1132,
+            "std": 0.0041
+          },
+          "ece_after_calibration": {
+            "mean": 0.1663,
+            "std": 0.0236
+          },
+          "fallback_rate": {
+            "mean": 0.029,
+            "std": 0.0205
+          }
+        },
+        "heldout_hinglish": {
+          "emotion_macro_f1": {
+            "mean": 0.2713,
+            "std": 0.0383
+          },
+          "intent_macro_f1": {
+            "mean": 0.4329,
+            "std": 0.0162
+          },
+          "response_intent_accuracy": {
+            "mean": 0.7365,
+            "std": 0.0332
+          },
+          "response_intent_macro_f1": {
+            "mean": 0.7443,
+            "std": 0.0217
+          },
+          "urgency_accuracy": {
+            "mean": 0.8548,
+            "std": 0.0132
+          },
+          "regression_mean_mae": {
+            "mean": 0.1001,
+            "std": 0.0032
+          },
+          "ece_after_calibration": {
+            "mean": 0.0926,
+            "std": 0.0091
+          },
+          "fallback_rate": {
+            "mean": 0.0538,
+            "std": 0.0076
+          }
+        }
+      }
+    }
+  }
+}

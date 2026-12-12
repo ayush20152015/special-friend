@@ -22,7 +22,10 @@ packages/shared  API contracts (zod schemas + types) used by both
 - [x] v2 brief, Phase 1: Redis cache for recent messages and settings, with Postgres fallback
 - [x] v2 brief, Phase 2: pgvector retrieval for memories and lore, memory provenance and correction history,
   suggested memories with explicit confirmation and opt-in consent
-- [ ] v2 brief, Phases 3–6: ML Behaviour Controller, integration, nightly personalization, hardening.
+- [x] v2 brief, Phase 3: Behaviour Controller ML pipeline in [`ml/`](ml/README.md): dataset schema and licence
+  manifest, preprocessing, multi-task model with masked losses, training/evaluation, XLM-R vs MuRIL
+  benchmark and a research-only baseline checkpoint
+- [ ] v2 brief, Phases 4–6: controller integration, nightly personalization, hardening.
   See [docs/implementation-plan.md](docs/implementation-plan.md)
 
 ## Setup

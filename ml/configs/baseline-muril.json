@@ -1,0 +1,18 @@
+{
+  "model_version": "behaviour-v0-baseline-muril",
+  "encoder": "google/muril-base-cased",
+  "encoder_revision": "afd9f36c7923d54e97903922ff1b260d091d202f",
+  "max_length": 128,
+  "max_turns": 6,
+  "proj_dim": 256,
+  "dropout": 0.2,
+  "batch_size": 16,
+  "epochs": 60,
+  "patience": 8,
+  "head_lr": 0.001,
+  "weight_decay": 0.01,
+  "unfreeze_top_layers": 0,
+  "seed": 13,
+  "confidence_threshold": 0.35,
+  "training_mode": "research"
+}

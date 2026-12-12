@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://special-friend/schemas/record.v1.json",
+  "title": "Behaviour Controller training record v1",
+  "description": "Unified JSONL record (brief §6). A label that is absent, or masked false in label_mask, is MISSING: it is never treated as 0.",
+  "type": "object",
+  "required": ["id", "source", "conversation_id", "context", "labels", "annotation_version"],
+  "additionalProperties": false,
+  "properties": {
+    "id": { "type": "string", "minLength": 1 },
+    "source": { "type": "string", "minLength": 1 },
+    "conversation_id": { "type": "string", "minLength": 1 },
+    "language": { "enum": ["en", "hi", "hinglish", "mixed"] },
+    "context": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["role", "content"],
+        "additionalProperties": false,
+        "properties": {
+          "role": { "enum": ["user", "assistant"] },
+          "content": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "relationship_stage": { "enum": ["getting_to_know", "friends", "close_friends", "growing_closer"] },
+    "labels": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "user_emotion": { "type": "array", "items": { "enum": ["happy", "sad", "angry", "anxious", "excited", "lonely", "confused", "neutral", "frustrated", "disappointed", "grateful", "embarrassed"] }, "uniqueItems": true, "minItems": 1 },
+        "user_intent": { "type": "array", "items": { "enum": ["sharing", "asking", "venting", "joking", "seeking_advice", "affection", "greeting", "goodbye", "requesting_space", "correcting_memory", "giving_feedback"] }, "uniqueItems": true, "minItems": 1 },
+        "response_intent": { "enum": ["emotional_support", "casual_chat", "celebration", "playful_banter", "romantic_response", "ask_followup", "give_advice", "apologize", "disagree_respectfully", "comfort", "share_character_story"] },
+        "urgency": { "enum": ["low", "medium", "high"] },
+        "emotion_intensity": { "type": "number", "minimum": 0, "maximum": 1 },
+        "empathy": { "type": "number", "minimum": 0, "maximum": 1 },
+        "playfulness": { "type": "number", "minimum": 0, "maximum": 1 },
+        "romance": { "type": "number", "minimum": 0, "maximum": 1 },
+        "teasing": { "type": "number", "minimum": 0, "maximum": 1 },
+        "curiosity": { "type": "number", "minimum": 0, "maximum": 1 },
+        "expressiveness": { "type": "number", "minimum": 0, "maximum": 1 },
+        "diversity": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    },
+    "label_mask": {
+      "type": "object",
+      "description": "Explicit per-task availability. false = label unavailable for this record even if a value is present.",
+      "additionalProperties": { "type": "boolean" }
+    },
+    "label_provenance": {
+      "description": "Where the labels came from (brief §6: keep original annotations separate from derived ones).",
+      "enum": ["original", "derived", "llm_proposed", "human_reviewed"]
+    },
+    "annotation_version": { "type": "string", "minLength": 1 }
+  }
+}

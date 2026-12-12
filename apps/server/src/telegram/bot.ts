@@ -252,7 +252,17 @@ export function telegramBot(deps: { prisma: PrismaClient; chat: ChatService; pre
     }
   }
 
+  /** Outcome of the most recent update, for /health. Labels and error reasons only, never message text. */
+  const last = { at: null as string | null, outcome: null as string | null, error: null as string | null, updates: 0 };
+  const mark = (outcome: string, err?: unknown) => {
+    last.at = new Date().toISOString();
+    last.outcome = outcome;
+    const e = err as (Error & { code?: string; details?: { reason?: string }; cause?: { code?: string } }) | undefined;
+    last.error = e ? [e.name, e.code, e.message, e.details?.reason, e.cause?.code].filter(Boolean).join(": ").slice(0, 300) : null;
+  };
+
   return {
+    stats: () => ({ lastUpdateAt: last.at, lastOutcome: last.outcome, lastFailure: last.error, updatesHandled: last.updates }),
     /**
      * Handles one update. Whatever goes wrong, the user always gets an answer: unexpected errors are logged
      * (metadata only) and answered with a short apology instead of silence.
@@ -261,12 +271,18 @@ export function telegramBot(deps: { prisma: PrismaClient; chat: ChatService; pre
       if (seen.has(update.update_id)) return;
       remember(update.update_id);
       const chatId = update.message?.chat?.id;
+      last.updates++;
       try {
         await handle(update);
+        if (last.outcome === "pending") mark("replied");
       } catch (err) {
+        mark("failed", err);
         console.error(`[telegram] update ${update.update_id} failed: ${(err as Error)?.name ?? "Error"}: ${(err as Error)?.message}`);
         if (chatId !== undefined && update.message?.chat?.type === "private" && !update.message.from?.is_bot) {
-          await api.sendMessage(chatId, TEXT.error).catch((e) => console.error("[telegram] could not send error reply:", (e as Error).message));
+          await api.sendMessage(chatId, TEXT.error).catch((e) => {
+            mark("failed_and_apology_failed", e);
+            console.error("[telegram] could not send error reply:", (e as Error).message);
+          });
         }
       }
     },
@@ -306,13 +322,20 @@ export function telegramBot(deps: { prisma: PrismaClient; chat: ChatService; pre
       await api.sendTyping(chatId).catch(() => {});
       // Telegram's typing indicator lasts ~5s; refresh it while the LLM thinks.
       const typing = setInterval(() => api.sendTyping(chatId).catch(() => {}), 4500);
+      mark("pending");
       try {
         const convo = await chat.getOrCreateConversation(user.id);
         const { reply } = await chat.sendMessage(user.id, convo.id, text);
         await api.sendMessage(chatId, reply.content);
       } catch (err) {
-        if (err instanceof HttpError && err.code === "daily_limit_reached") return api.sendMessage(chatId, TEXT.limit);
-        if (err instanceof HttpError && err.code.startsWith("llm_")) return api.sendMessage(chatId, TEXT.busy);
+        if (err instanceof HttpError && err.code === "daily_limit_reached") {
+          mark("daily_limit");
+          return api.sendMessage(chatId, TEXT.limit);
+        }
+        if (err instanceof HttpError && err.code.startsWith("llm_")) {
+          mark("llm_error", err);
+          return api.sendMessage(chatId, TEXT.busy);
+        }
         throw err;
       } finally {
         clearInterval(typing);

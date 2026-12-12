@@ -222,7 +222,7 @@ describe("telegram webhook route", () => {
   const handled: TelegramUpdate[] = [];
   const app = createApp({
     checkDb: async () => true,
-    telegram: { bot: { handleUpdate: async (u) => void handled.push(u) }, secret },
+    telegram: { bot: { stats: () => ({ lastUpdateAt: null, lastOutcome: null, lastFailure: null, updatesHandled: 0 }), handleUpdate: async (u) => void handled.push(u) }, secret },
   });
 
   it("rejects requests without the secret token", async () => {

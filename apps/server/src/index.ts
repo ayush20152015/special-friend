@@ -60,12 +60,14 @@ const watchdog =
     ? telegramWatchdog({ api: tg.client, expectedUrl: `${publicUrl.replace(/\/$/, "")}${TELEGRAM_WEBHOOK_PATH}`, secret: tg.secret })
     : null;
 
+const tgBot = tg ? telegramBot({ prisma, chat, prefs, api: tg.client }) : null;
+
 const app = createApp({
   checkDb,
-  telegramStatus: watchdog?.status,
+  telegramStatus: watchdog ? () => ({ ...watchdog.status(), ...tgBot!.stats() }) : undefined,
   cacheStatus: cache.status,
   api: { auth: authService(prisma, jwtCfg, { onDelete: cache.forgetUser }), chat, prefs, requireAuth: requireAuth(prisma, jwtCfg) },
-  telegram: tg ? { bot: telegramBot({ prisma, chat, prefs, api: tg.client }), secret: tg.secret } : undefined,
+  telegram: tg && tgBot ? { bot: tgBot, secret: tg.secret } : undefined,
 });
 
 // Embed lore and memories that have no vector yet (first boot, new lore, or a new embedding model).

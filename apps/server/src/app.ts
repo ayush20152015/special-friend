@@ -4,18 +4,27 @@ import helmet from "helmet";
 import rateLimit from "express-rate-limit";
 import { healthRouter } from "./routes/health.js";
 import { conversationsRouter } from "./routes/conversations.js";
+import { authRouter } from "./routes/auth.js";
 import { errorHandler, notFound } from "./lib/errors.js";
 import type { ChatService } from "./chat/service.js";
+import type { AuthService } from "./auth/service.js";
 
 export interface AppDeps {
   checkDb: () => Promise<boolean>;
   /** Optional so health-only tests don't need a database. */
-  chat?: { service: ChatService; auth: RequestHandler };
+  api?: {
+    auth: AuthService;
+    chat: ChatService;
+    requireAuth: RequestHandler;
+    /** Max signup/login attempts per IP per 15 minutes. */
+    authAttemptsPer15Min?: number;
+  };
 }
 
 export function createApp(deps: AppDeps) {
   const app = express();
   app.disable("x-powered-by");
+  app.set("trust proxy", 1); // Render sits behind one proxy; needed for per-IP rate limits.
   app.use(helmet());
   app.use(cors());
   app.use(express.json({ limit: "16kb" }));
@@ -23,12 +32,18 @@ export function createApp(deps: AppDeps) {
 
   app.use(healthRouter(deps.checkDb));
 
-  if (deps.chat) {
+  if (deps.api) {
+    const { auth, chat, requireAuth } = deps.api;
+    // Slow down password guessing and mass sign-ups.
+    const authLimit = rateLimit({ windowMs: 15 * 60_000, limit: deps.api.authAttemptsPer15Min ?? 20, standardHeaders: "draft-7", legacyHeaders: false });
+    app.use(["/auth/signup", "/auth/login"], authLimit);
+    app.use(authRouter(auth, requireAuth));
+
     // Tighter limit on endpoints that cost LLM tokens.
     const llmLimit = rateLimit({ windowMs: 60_000, limit: 20, standardHeaders: "draft-7", legacyHeaders: false });
     app.use("/conversations/:id/messages", (req, res, next) => (req.method === "POST" ? llmLimit(req, res, next) : next()));
     app.use("/conversations/:id/retry", llmLimit);
-    app.use(deps.chat.auth, conversationsRouter(deps.chat.service));
+    app.use("/conversations", requireAuth, conversationsRouter(chat));
   }
 
   app.use(notFound);

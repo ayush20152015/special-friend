@@ -56,8 +56,12 @@ describe("validateBody", () => {
 });
 
 describe("loadEnv", () => {
-  it("requires APP_ACCESS_KEY in production", () => {
-    expect(() => loadEnv({ DATABASE_URL: "postgresql://x@y/z", NODE_ENV: "production" })).toThrow(/APP_ACCESS_KEY/);
+  it("requires JWT_SECRET in production", () => {
+    expect(() => loadEnv({ DATABASE_URL: "postgresql://x@y/z", NODE_ENV: "production" })).toThrow(/JWT_SECRET/);
+  });
+
+  it("rejects a short JWT_SECRET", () => {
+    expect(() => loadEnv({ DATABASE_URL: "postgresql://x@y/z", JWT_SECRET: "short" })).toThrow(/JWT_SECRET/);
   });
 
   it("rejects a missing DATABASE_URL without leaking values", () => {

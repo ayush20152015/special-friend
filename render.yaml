@@ -27,11 +27,15 @@ services:
         value: gemini-flash-latest
       - key: GEMINI_API_KEY
         sync: false # you enter this in the Render dashboard; never committed
-      - key: APP_ACCESS_KEY
-        generateValue: true # random secret; copy it into the app's EXPO_PUBLIC_APP_KEY
+      - key: JWT_SECRET
+        generateValue: true # random signing secret for login tokens; never leaves Render
+      - key: JWT_EXPIRES_IN
+        value: 7d
+      - key: DAILY_MESSAGE_LIMIT
+        value: "100" # per user, rolling 24h; protects Gemini spend now that sign-up is open
 
   # The website: the Expo app exported as static files (free, served from Render's CDN).
-  # It never contains the access code; people type it on the sign-in screen.
+  # Users sign up / log in with email + password (JWT auth).
   - type: web
     name: special-friend-web
     runtime: static

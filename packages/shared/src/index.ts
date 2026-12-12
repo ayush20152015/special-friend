@@ -58,8 +58,33 @@ export type SendMessageResponse = z.infer<typeof SendMessageResponse>;
 export const RetryResponse = z.object({ reply: ChatMessage });
 export type RetryResponse = z.infer<typeof RetryResponse>;
 
-/** Dev-only auth header. Replace with real auth before any public release. */
-export const DEV_USER_HEADER = "x-dev-user";
+// ---------- Auth ----------
 
-/** Shared access key header required by deployed servers (see server auth.ts). */
-export const APP_KEY_HEADER = "x-app-key";
+export const PASSWORD_MIN = 8;
+export const PASSWORD_MAX = 128;
+
+const Email = z.string().trim().toLowerCase().email("Enter a valid email").max(254);
+const Password = z
+  .string()
+  .min(PASSWORD_MIN, `Password must be at least ${PASSWORD_MIN} characters`)
+  .max(PASSWORD_MAX, `Password must be at most ${PASSWORD_MAX} characters`);
+
+export const SignupRequest = z.object({
+  email: Email,
+  password: Password,
+  displayName: z.string().trim().min(1, "Enter a name").max(40),
+});
+export type SignupRequest = z.infer<typeof SignupRequest>;
+
+export const LoginRequest = z.object({ email: Email, password: z.string().min(1).max(PASSWORD_MAX) });
+export type LoginRequest = z.infer<typeof LoginRequest>;
+
+export const PublicUser = z.object({ id: z.string(), email: z.string(), displayName: z.string() });
+export type PublicUser = z.infer<typeof PublicUser>;
+
+/** Response for signup and login. Send the token as `Authorization: Bearer <token>`. */
+export const AuthResponse = z.object({ token: z.string(), user: PublicUser });
+export type AuthResponse = z.infer<typeof AuthResponse>;
+
+export const MeResponse = z.object({ user: PublicUser });
+export type MeResponse = z.infer<typeof MeResponse>;

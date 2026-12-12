@@ -7,7 +7,7 @@ const EnvSchema = z.object({
   LLM_PROVIDER: z.enum(["mock", "gemini"]).default("mock"),
   GEMINI_API_KEY: z.string().optional(),
   GEMINI_MODEL: z.string().default("gemini-flash-latest"),
-  LLM_TIMEOUT_MS: z.coerce.number().int().positive().default(20_000),
+  LLM_TIMEOUT_MS: z.coerce.number().int().positive().default(45_000),
   JWT_SECRET: z.string().min(32).optional(),
   JWT_EXPIRES_IN: z.string().default("7d"),
   DAILY_MESSAGE_LIMIT: z.coerce.number().int().positive().default(100),

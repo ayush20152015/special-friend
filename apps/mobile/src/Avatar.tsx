@@ -2,12 +2,10 @@ import { Image, StyleSheet, Text, View, type ImageSourcePropType } from "react-n
 import { colors } from "./theme";
 
 /**
- * The character's profile picture.
- * To use a photo: put a licensed image at apps/mobile/assets/avatar.jpg and change this line to
- *   const PHOTO: ImageSourcePropType | null = require("../assets/avatar.jpg");
- * Until then a monogram is shown.
+ * The character's profile picture: an original AI-generated portrait (made in Canva for this app).
+ * To change it, replace apps/mobile/assets/avatar.jpg. Set PHOTO to null to fall back to a monogram.
  */
-const PHOTO: ImageSourcePropType | null = null;
+const PHOTO: ImageSourcePropType | null = require("../assets/avatar.jpg");
 
 export function Avatar({ name, size = 40 }: { name: string; size?: number }) {
   const box = { width: size, height: size, borderRadius: size / 2 };
@@ -22,7 +20,7 @@ export function Avatar({ name, size = 40 }: { name: string; size?: number }) {
 }
 
 const styles = StyleSheet.create({
-  base: { borderWidth: 2, borderColor: colors.accent },
+  base: { borderWidth: 2, borderColor: colors.accent, overflow: "hidden" },
   mono: { backgroundColor: "#5a2340", alignItems: "center", justifyContent: "center" },
   letter: { color: colors.onAccent, fontWeight: "700" },
 });

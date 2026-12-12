@@ -85,6 +85,16 @@ describe("protected routes", () => {
     expect((await u.post("/conversations")).status).toBe(401);
   });
 
+  it("DELETE /auth/me removes the account and its data", async () => {
+    const u = await signUp(app, "ravi");
+    await u.post("/conversations");
+    const res = await request(app).delete("/auth/me").set("Authorization", `Bearer ${u.token}`);
+    expect(res.status).toBe(204);
+    expect(await prisma.user.count({ where: { id: u.userId } })).toBe(0);
+    expect(await prisma.conversation.count({ where: { userId: u.userId } })).toBe(0);
+    expect((await u.get("/auth/me")).status).toBe(401);
+  });
+
   it("leaves /health open", async () => {
     expect((await request(app).get("/health")).status).toBe(200);
   });

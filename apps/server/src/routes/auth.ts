@@ -19,5 +19,9 @@ export function authRouter(auth: AuthService, requireAuth: RequestHandler) {
   r.get("/auth/me", requireAuth, wrap(async (_req, res) => {
     res.json({ user: await auth.me(res.locals.userId) });
   }));
+  r.delete("/auth/me", requireAuth, wrap(async (_req, res) => {
+    await auth.deleteAccount(res.locals.userId);
+    res.status(204).end();
+  }));
   return r;
 }

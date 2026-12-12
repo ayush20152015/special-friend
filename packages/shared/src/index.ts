@@ -206,3 +206,81 @@ export const RelationshipInfo = z.object({
   explanation: z.string(),
 });
 export type RelationshipInfo = z.infer<typeof RelationshipInfo>;
+
+// ---------------------------------------------------------------------------------------------------
+// Behaviour Controller contract (mirrors ml/schemas/behaviour_output.v1.json; a server test keeps them in sync)
+
+export const EMOTIONS = [
+  "happy", "sad", "angry", "anxious", "excited", "lonely",
+  "confused", "neutral", "frustrated", "disappointed", "grateful", "embarrassed",
+] as const;
+export const USER_INTENTS = [
+  "sharing", "asking", "venting", "joking", "seeking_advice", "affection",
+  "greeting", "goodbye", "requesting_space", "correcting_memory", "giving_feedback",
+] as const;
+export const RESPONSE_INTENTS = [
+  "emotional_support", "casual_chat", "celebration", "playful_banter", "romantic_response",
+  "ask_followup", "give_advice", "apologize", "disagree_respectfully", "comfort", "share_character_story",
+] as const;
+export const URGENCY = ["low", "medium", "high"] as const;
+export const STYLE_SCORES = [
+  "emotion_intensity", "empathy", "playfulness", "romance", "teasing", "curiosity", "expressiveness", "diversity",
+] as const;
+
+const unit = z.number().min(0).max(1);
+export const BehaviourSignals = z.object({
+  schema_version: z.literal("behaviour-output-v1"),
+  user_emotion: z.array(z.enum(EMOTIONS)).min(1),
+  emotion_intensity: unit,
+  user_intent: z.array(z.enum(USER_INTENTS)).min(1),
+  response_intent: z.enum(RESPONSE_INTENTS),
+  empathy: unit,
+  playfulness: unit,
+  romance: unit,
+  teasing: unit,
+  curiosity: unit,
+  expressiveness: unit,
+  diversity: unit,
+  urgency: z.enum(URGENCY),
+  confidence: unit,
+  fallback: z.boolean(),
+  model_version: z.string().min(1),
+}).strict();
+export type BehaviourSignals = z.infer<typeof BehaviourSignals>;
+export type ResponseIntent = (typeof RESPONSE_INTENTS)[number];
+
+// User behaviour profile (brief §9): stable, user-confirmable communication preferences.
+export const ReplyLength = z.enum(["short", "medium", "long"]);
+export const ReplyLanguage = z.enum(["auto", "english", "hinglish", "hindi"]);
+export const RomanceLevel = z.enum(["off", "subtle", "normal"]);
+export const BehaviourPreferences = z.object({
+  language: ReplyLanguage,
+  responseLength: ReplyLength,
+  /** 0 = serious, 1 = lots of jokes and teasing */
+  humour: unit,
+  romance: RomanceLevel,
+});
+export type BehaviourPreferences = z.infer<typeof BehaviourPreferences>;
+export const ProfileEvidence = z.object({
+  source: z.string(),
+  confidence: unit,
+  userConfirmed: z.boolean(),
+  lastConfirmedAt: z.string(),
+});
+export const BehaviourProfile = z.object({
+  version: z.number().int().min(0),
+  preferences: BehaviourPreferences,
+  evidence: z.record(z.string(), ProfileEvidence),
+});
+export type BehaviourProfile = z.infer<typeof BehaviourProfile>;
+export const UpdateBehaviourProfileRequest = BehaviourPreferences.partial().strict();
+export type UpdateBehaviourProfileRequest = z.infer<typeof UpdateBehaviourProfileRequest>;
+
+export const FEEDBACK_KINDS = [
+  "thumbs_up", "thumbs_down", "too_long", "too_short", "less_playful", "more_playful", "less_romantic", "more_romantic",
+] as const;
+export const FeedbackRequest = z.object({
+  kind: z.enum(FEEDBACK_KINDS),
+  messageId: z.string().uuid().optional(),
+}).strict();
+export type FeedbackRequest = z.infer<typeof FeedbackRequest>;

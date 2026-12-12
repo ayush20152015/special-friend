@@ -1,3 +1,4 @@
+import type { BehaviourController } from "../src/behaviour/controller.js";
 import request from "supertest";
 import { PrismaClient } from "@prisma/client";
 import { createApp } from "../src/app.js";
@@ -25,8 +26,8 @@ export class FakeProvider implements LlmProvider {
   }
 }
 
-export function makeApp(llm: LlmProvider, opts: { dailyMessageLimit?: number; rng?: () => number; llmRequestsPerMinute?: number; cache?: Cache; embedder?: EmbeddingProvider | null } = {}) {
-  const chat = chatService({ prisma, llm, historyTurns: 20, retryBackoffMs: 0, dailyMessageLimit: opts.dailyMessageLimit, rng: opts.rng ?? (() => 0.9), cache: opts.cache, embedder: opts.embedder });
+export function makeApp(llm: LlmProvider, opts: { dailyMessageLimit?: number; rng?: () => number; llmRequestsPerMinute?: number; cache?: Cache; embedder?: EmbeddingProvider | null; behaviour?: BehaviourController } = {}) {
+  const chat = chatService({ behaviour: opts.behaviour, prisma, llm, historyTurns: 20, retryBackoffMs: 0, dailyMessageLimit: opts.dailyMessageLimit, rng: opts.rng ?? (() => 0.9), cache: opts.cache, embedder: opts.embedder });
   return createApp({
     checkDb: async () => true,
     cacheStatus: opts.cache?.status,

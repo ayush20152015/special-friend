@@ -25,7 +25,10 @@ packages/shared  API contracts (zod schemas + types) used by both
 - [x] v2 brief, Phase 3: Behaviour Controller ML pipeline in [`ml/`](ml/README.md): dataset schema and licence
   manifest, preprocessing, multi-task model with masked losses, training/evaluation, XLM-R vs MuRIL
   benchmark and a research-only baseline checkpoint
-- [ ] v2 brief, Phases 4–6: controller integration, nightly personalization, hardening.
+- [x] v2 brief, Phase 4: Behaviour Controller in chat (rules by default, optional ML service), safety policy,
+  user-confirmed reply-style profile with versioning, change log and feedback; `/style` on Telegram and
+  "Reply style" on the website. See [docs/reports/phase-4.md](docs/reports/phase-4.md)
+- [ ] v2 brief, Phases 5–6: nightly personalization, hardening.
   See [docs/implementation-plan.md](docs/implementation-plan.md)
 
 ## Setup
@@ -77,6 +80,9 @@ on every `/conversations` request. Each user can send `DAILY_MESSAGE_LIMIT` mess
 | `PATCH` / `DELETE /me/memories/:id`, `DELETE /me/memories` | Correct, delete one, delete all |
 | `GET /me/relationship` | Current stage and a plain explanation |
 | `POST /me/relationship/slow-down` \| `reset` \| `pause` \| `resume` | Relationship controls |
+| `GET` / `PUT /me/behaviour-profile` `{language?, responseLength?, humour?, romance?}` | Reply style; each change bumps the version |
+| `GET /me/behaviour-profile/changes` | Who changed what in the reply style, and when |
+| `POST /me/feedback` `{kind, messageId?}` | 👍/👎, too long/short, more/less playful or romantic |
 
 ## How she works
 

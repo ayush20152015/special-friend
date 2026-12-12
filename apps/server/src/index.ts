@@ -23,6 +23,7 @@ import { BOT_COMMANDS, telegramBot, telegramChannel } from "./telegram/bot.js";
 import { TELEGRAM_WEBHOOK_PATH } from "./routes/telegram.js";
 import { telegramWatchdog } from "./telegram/watchdog.js";
 import { startKeepAwake } from "./lib/keepAwake.js";
+import { createBehaviourController } from "./behaviour/controller.js";
 
 const env = loadEnv();
 const llm = createProvider(env);
@@ -40,7 +41,8 @@ const cache = createCache(env.REDIS_URL, {
 
 const jwtCfg = { secret: env.JWT_SECRET, expiresIn: env.JWT_EXPIRES_IN };
 const embedder = createEmbeddingProvider(env);
-const chat = chatService({ prisma, llm, cache, embedder, historyTurns: env.HISTORY_TURNS, dailyMessageLimit: env.DAILY_MESSAGE_LIMIT });
+const behaviour = createBehaviourController(env);
+const chat = chatService({ prisma, llm, cache, embedder, behaviour, historyTurns: env.HISTORY_TURNS, dailyMessageLimit: env.DAILY_MESSAGE_LIMIT });
 const prefs = preferencesService(prisma, cache);
 
 // Telegram bot: on when TELEGRAM_BOT_TOKEN is set. The webhook secret defaults to a hash of the token
@@ -79,7 +81,7 @@ if (embedder) {
 }
 
 const server = app.listen(env.PORT, () => {
-  console.log(`[server] listening on http://localhost:${env.PORT} (llm=${llm.name}, telegram=${tg ? "on" : "off"}, cache=${env.REDIS_URL ? "redis" : "off"}, embeddings=${embedder?.model ?? "off"}, keep-awake=${stopKeepAwake ? `${keepAwakeMs / 60000}min` : "off"})`);
+  console.log(`[server] listening on http://localhost:${env.PORT} (llm=${llm.name}, telegram=${tg ? "on" : "off"}, cache=${env.REDIS_URL ? "redis" : "off"}, embeddings=${embedder?.model ?? "off"}, behaviour=${behaviour.name}, keep-awake=${stopKeepAwake ? `${keepAwakeMs / 60000}min` : "off"})`);
 });
 
 let stopScheduler: (() => void) | null = null;

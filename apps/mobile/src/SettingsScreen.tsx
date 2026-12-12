@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
-import { MEMORY_MAX_LENGTH, type MemoryCandidate, type MemoryItem, type Preferences, type RelationshipInfo } from "@sf/shared";
+import { MEMORY_MAX_LENGTH, type MemoryCandidate, type MemoryItem, type Preferences, type RelationshipInfo, type BehaviourPreferences, type UpdateBehaviourProfileRequest } from "@sf/shared";
 import { api, ApiRequestError } from "./api";
 import { colors } from "./theme";
 
@@ -47,6 +47,27 @@ function ConfirmButton({ label, confirmLabel, onConfirm, danger }: { label: stri
   );
 }
 
+function Choice<T extends string | number>({ label, options, value, onPick }: { label: string; options: Array<[T, string]>; value: T; onPick: (v: T) => void }) {
+  return (
+    <View style={{ marginTop: 8 }}>
+      <Text style={styles.body}>{label}</Text>
+      <View style={styles.rowWrap}>
+        {options.map(([v, text]) => (
+          <Pressable
+            key={String(v)}
+            style={[styles.smallButton, v === value && styles.primary]}
+            onPress={() => onPick(v)}
+            accessibilityRole="button"
+            accessibilityState={{ selected: v === value }}
+          >
+            <Text style={styles.smallButtonText}>{text}</Text>
+          </Pressable>
+        ))}
+      </View>
+    </View>
+  );
+}
+
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <View style={styles.section}>
@@ -63,6 +84,7 @@ export function SettingsScreen({ characterName, onClose, onAccountDeleted }: { c
   const [candidates, setCandidates] = useState<MemoryCandidate[]>([]);
   const [relationship, setRelationship] = useState<RelationshipInfo | null>(null);
   const [prefs, setPrefs] = useState<Preferences | null>(null);
+  const [style, setStyle] = useState<BehaviourPreferences | null>(null);
   const [newMemory, setNewMemory] = useState("");
   const [editing, setEditing] = useState<{ id: string; text: string } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -71,7 +93,8 @@ export function SettingsScreen({ characterName, onClose, onAccountDeleted }: { c
     setLoading(true);
     setError(null);
     try {
-      const [m, r, p, c] = await Promise.all([api.memories(), api.relationship(), api.preferences(), api.candidates()]);
+      const [m, r, p, c, b] = await Promise.all([api.memories(), api.relationship(), api.preferences(), api.candidates(), api.behaviourProfile()]);
+      setStyle(b.profile.preferences);
       setMemories(m.memories);
       setCandidates(c.candidates);
       setRelationship(r.relationship);
@@ -116,6 +139,10 @@ export function SettingsScreen({ characterName, onClose, onAccountDeleted }: { c
 
   const relAction = (a: "slow-down" | "reset" | "pause" | "resume", ok: string) =>
     run(async () => setRelationship((await api.relationshipAction(a)).relationship), ok);
+
+  const setStylePref = (patch: UpdateBehaviourProfileRequest) =>
+    run(async () => setStyle((await api.updateBehaviourProfile(patch)).profile.preferences), "Reply style saved.");
+  const humourLevel = (h: number) => (h < 0.35 ? 0.2 : h > 0.65 ? 0.8 : 0.5);
 
   const tz = deviceTimezone();
 
@@ -273,6 +300,20 @@ export function SettingsScreen({ characterName, onClose, onAccountDeleted }: { c
             </Pressable>
             <ConfirmButton label="Start over" confirmLabel="Tap again to reset" onConfirm={() => relAction("reset", "Back to getting to know each other.")} />
           </View>
+        </Section>
+      )}
+
+      {style && (
+        <Section title="Reply style">
+          <Text style={styles.help}>How {characterName} replies to you. Safety and the relationship stage still come first.</Text>
+          <Choice label="Language" value={style.language} onPick={(language) => setStylePref({ language })}
+            options={[["auto", "Match me"], ["english", "English"], ["hinglish", "Hinglish"], ["hindi", "हिन्दी"]]} />
+          <Choice label="Length" value={style.responseLength} onPick={(responseLength) => setStylePref({ responseLength })}
+            options={[["short", "Short"], ["medium", "Medium"], ["long", "Long"]]} />
+          <Choice label="Humour" value={humourLevel(style.humour)} onPick={(humour) => setStylePref({ humour })}
+            options={[[0.2, "Low"], [0.5, "Medium"], [0.8, "High"]]} />
+          <Choice label="Romance" value={style.romance} onPick={(romance) => setStylePref({ romance })}
+            options={[["off", "Off"], ["subtle", "Subtle"], ["normal", "Normal"]]} />
         </Section>
       )}
 

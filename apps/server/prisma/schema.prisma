@@ -67,6 +67,9 @@ model User {
   memories           UserMemory[]
   memoryRevisions    UserMemoryRevision[]
   memoryCandidates   UserMemoryCandidate[]
+  behaviorProfile    UserBehaviorProfile?
+  profileChanges     ProfileChangeLog[]
+  feedbackEvents     UserFeedbackEvent[]
   loreReveals        LoreReveal[]
   relationshipStates RelationshipState[]
   relationshipEvents RelationshipEvent[]
@@ -116,9 +119,12 @@ model Message {
   /// chat = normal turn; proactive = good morning / good night / check-in sent by the app.
   source         MessageSource @default(chat)
   providerModel  String?       @map("provider_model")
+  /// Behaviour signals used for this reply (after policy): model version, response intent, policies applied.
+  behaviour      Json?
   createdAt      DateTime      @default(now()) @map("created_at")
 
-  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  conversation Conversation        @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  feedback     UserFeedbackEvent[]
 
   @@index([conversationId, createdAt])
   @@map("messages")
@@ -294,4 +300,51 @@ model ScheduledMessage {
   @@index([status, scheduledAt])
   @@index([userId, scheduledAt])
   @@map("scheduled_messages")
+}
+
+/// Versioned communication preferences (brief §9). Every field carries evidence: source, confidence,
+/// whether the user confirmed it, and when.
+model UserBehaviorProfile {
+  userId      String   @id @map("user_id")
+  version     Int      @default(1)
+  preferences Json
+  evidence    Json     @default("{}")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_behavior_profiles")
+}
+
+/// Auditable profile changes and their evidence.
+model ProfileChangeLog {
+  id             String   @id @default(uuid())
+  userId         String   @map("user_id")
+  profileVersion Int      @map("profile_version")
+  field          String
+  oldValue       Json?    @map("old_value")
+  newValue       Json     @map("new_value")
+  source         String
+  reason         String?
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("profile_change_logs")
+}
+
+/// Explicit feedback from the user (thumbs, style corrections).
+model UserFeedbackEvent {
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  messageId String?  @map("message_id")
+  kind      String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  message Message? @relation(fields: [messageId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@map("user_feedback_events")
 }

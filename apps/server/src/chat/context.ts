@@ -11,6 +11,12 @@ import { analyzeMessage } from "../relationship/signals.js";
 import type { RelationshipService } from "../relationship/service.js";
 import { stageConfig } from "../relationship/stages.js";
 import { buildSystemPrompt } from "./prompt.js";
+import type { BehaviourSignals } from "@sf/shared";
+import type { BehaviourController } from "../behaviour/controller.js";
+import { applyPolicy } from "../behaviour/policy.js";
+import { behaviourSection, profileNotes } from "../behaviour/prompt.js";
+import { DEFAULT_PREFERENCES, type BehaviourProfileService } from "../behaviour/profile.js";
+import { detectSafety } from "../behaviour/rules.js";
 
 export interface ContextDeps {
   prisma: PrismaClient;
@@ -18,6 +24,16 @@ export interface ContextDeps {
   events: RelationshipMemory;
   relationship: RelationshipService;
   rng: () => number;
+  /** Behaviour Controller; without it no behaviour section is added. */
+  behaviour?: BehaviourController;
+  profiles?: BehaviourProfileService;
+}
+
+export interface BehaviourOutcome {
+  controller: string;
+  signals: BehaviourSignals;
+  applied: string[];
+  profileVersion: number;
 }
 
 export interface AssembledContext {
@@ -27,6 +43,19 @@ export interface AssembledContext {
   offeredLoreId?: string;
   /** What retrieval returned (for logging counts and tests; never logged as text). */
   retrieved: { memories: RetrievedMemory[]; loreRecall: string[]; semanticLore: number };
+  behaviour?: BehaviourOutcome;
+}
+
+/** Tone that the policy's outcome requires, if any (overrides the mood engine). */
+function policyTone(s: BehaviourSignals, applied: string[]): Tone | null {
+  if (applied.includes("crisis")) return "concerned";
+  if (applied.includes("requested_space")) return "gentle";
+  if (applied.includes("distress")) return "concerned";
+  if (s.response_intent === "comfort" || s.response_intent === "emotional_support") return "concerned";
+  if (s.response_intent === "apologize") return "gentle";
+  if (s.response_intent === "celebration") return "happy";
+  if (s.response_intent === "playful_banter") return "playful";
+  return null;
 }
 
 const SOURCE_LABEL: Record<string, string> = {
@@ -75,6 +104,8 @@ export async function assembleContext(
     allowLoreOffer?: boolean;
     /** Text to retrieve memories for when `message` is empty (e.g. recent turns for proactive messages). */
     retrievalQuery?: string;
+    /** Recent turns (oldest first) for the Behaviour Controller. */
+    context?: Array<{ role: "user" | "assistant"; content: string }>;
   },
 ): Promise<AssembledContext> {
   const { prisma, memories, events, relationship, rng } = deps;
@@ -83,7 +114,25 @@ export async function assembleContext(
   const state = await relationship.get(user.id);
 
   const signals = args.signals ?? analyzeMessage(message);
-  const mood = args.tone ?? decideMood({ signals, stage: state.stage, localHour: lt.hour, gapHours: args.gapHours, rng });
+  let mood = args.tone ?? decideMood({ signals, stage: state.stage, localHour: lt.hour, gapHours: args.gapHours, rng });
+
+  const profile = deps.profiles ? await deps.profiles.get(user.id) : { version: 0, preferences: DEFAULT_PREFERENCES };
+  let behaviour: BehaviourOutcome | undefined;
+  let behaviourText: string | undefined;
+  if (deps.behaviour && message.trim() && !args.tone) {
+    const predicted = await deps.behaviour.predict({ message, context: args.context ?? [{ role: "user", content: message }], stage: state.stage });
+    const policy = applyPolicy({
+      signals: predicted,
+      safety: detectSafety(message),
+      stage: state.stage,
+      paused: state.paused,
+      preferences: profile.preferences,
+    });
+    behaviour = { controller: deps.behaviour.name, signals: policy.signals, applied: policy.applied, profileVersion: profile.version };
+    behaviourText = behaviourSection(policy.signals, policy.constraints);
+    const forced = policyTone(policy.signals, policy.applied);
+    if (forced) mood = { tone: forced, reason: `behaviour policy: ${policy.signals.response_intent}` };
+  }
 
   const query = message.trim() ? message : (args.retrievalQuery ?? "");
   const queryVector = await embedQuery(deps, query);
@@ -133,7 +182,12 @@ export async function assembleContext(
     sharedHistory,
     loreRecall: selection.recall.map((l) => l.text),
     loreOffer: offer?.text,
-    notes: [...(state.paused ? ["The user asked to keep things slow: stay friendly and light, no flirting."] : []), ...(args.notes ?? [])],
+    notes: [
+      ...(state.paused ? ["The user asked to keep things slow: stay friendly and light, no flirting."] : []),
+      ...profileNotes(profile.preferences),
+      ...(args.notes ?? []),
+    ],
+    behaviour: behaviourText,
   });
   return {
     system,
@@ -141,5 +195,6 @@ export async function assembleContext(
     moodReason: mood.reason,
     offeredLoreId: offer?.id,
     retrieved: { memories: userMemories, loreRecall: selection.recall.map((l) => l.id), semanticLore: semanticMatches.size },
+    behaviour,
   };
 }

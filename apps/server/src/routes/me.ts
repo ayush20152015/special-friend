@@ -1,5 +1,5 @@
 import { Router, type RequestHandler } from "express";
-import { MemoryWrite, UpdatePreferencesRequest } from "@sf/shared";
+import { FeedbackRequest, MemoryWrite, UpdateBehaviourProfileRequest, UpdatePreferencesRequest } from "@sf/shared";
 import type { ChatService } from "../chat/service.js";
 import { validateBody } from "../lib/errors.js";
 import type { PreferencesService } from "../proactive/preferences.js";
@@ -46,6 +46,16 @@ export function meRouter(chat: ChatService, prefs: PreferencesService) {
   r.post("/memory-candidates/:id/reject", wrap(async (req, res) => {
     await chat.candidates.reject(uid(res), req.params.id!);
     res.status(204).end();
+  }));
+
+  // Reply-style profile (brief §9): what she should adapt to, confirmed by the user.
+  r.get("/behaviour-profile", wrap(async (_req, res) => res.json({ profile: await chat.profiles.get(uid(res)) })));
+  r.put("/behaviour-profile", validateBody(UpdateBehaviourProfileRequest), wrap(async (req, res) => {
+    res.json({ profile: await chat.profiles.update(uid(res), req.body, "user_settings") });
+  }));
+  r.get("/behaviour-profile/changes", wrap(async (_req, res) => res.json({ changes: await chat.profiles.changes(uid(res)) })));
+  r.post("/feedback", validateBody(FeedbackRequest), wrap(async (req, res) => {
+    res.status(201).json(await chat.profiles.feedback(uid(res), req.body));
   }));
 
   r.get("/relationship", wrap(async (_req, res) => res.json({ relationship: await chat.relationship.info(uid(res)) })));

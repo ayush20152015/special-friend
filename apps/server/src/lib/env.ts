@@ -9,6 +9,9 @@ const EnvSchema = z.object({
   GEMINI_MODEL: z.string().default("gemini-flash-latest"),
   /** Comma-separated models tried in order when the main one is rate-limited (each has its own free quota). */
   GEMINI_FALLBACK_MODELS: z.string().default("gemini-flash-lite-latest,gemini-2.0-flash"),
+  /** Optional ML Behaviour Controller service (ml/scripts/serve.py). Unset = rules controller. */
+  BEHAVIOUR_SERVICE_URL: z.string().url().optional(),
+  BEHAVIOUR_TIMEOUT_MS: z.coerce.number().int().min(100).default(1500),
   LLM_TIMEOUT_MS: z.coerce.number().int().positive().default(45_000),
   JWT_SECRET: z.string().min(32).optional(),
   JWT_EXPIRES_IN: z.string().default("7d"),

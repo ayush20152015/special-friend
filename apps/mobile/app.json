@@ -5,7 +5,7 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "dark",
     "ios": {
       "supportsTablet": true
     },
@@ -21,6 +21,10 @@
     "web": {
       "favicon": "./assets/favicon.png",
       "output": "single"
-    }
+    },
+    "splash": {
+      "backgroundColor": "#0f0d12"
+    },
+    "backgroundColor": "#0f0d12"
   }
 }

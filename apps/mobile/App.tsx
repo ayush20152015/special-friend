@@ -15,6 +15,8 @@ import { StatusBar } from "expo-status-bar";
 import { MAX_MESSAGE_LENGTH, type ChatMessage } from "@sf/shared";
 import { api, ApiRequestError, hasSession, logout } from "./src/api";
 import { AuthScreen } from "./src/AuthScreen";
+import { Avatar } from "./src/Avatar";
+import { colors } from "./src/theme";
 
 type LoadState = { kind: "loading" } | { kind: "ready" } | { kind: "error"; message: string };
 
@@ -123,10 +125,12 @@ export default function App() {
   return (
     <View style={styles.page}>
     <SafeAreaView style={styles.root}>
-      <StatusBar style="dark" />
+      <StatusBar style="light" />
       <View style={styles.header}>
-        <Text style={styles.title} accessibilityRole="header">{characterName}</Text>
-        <Text style={styles.subtitle}>AI character · not a real person</Text>
+        <View style={styles.headerRow}>
+          {signedIn && <Avatar name={characterName} size={42} />}
+          <Text style={styles.title} accessibilityRole="header">{characterName}</Text>
+        </View>
         {signedIn && (
           <Pressable onPress={signOut} accessibilityRole="button" style={styles.signOut}>
             <Text style={styles.signOutText}>Log out</Text>
@@ -137,7 +141,7 @@ export default function App() {
       {!signedIn ? (
         <AuthScreen onAuthed={onAuthed} notice={authNotice} />
       ) : load.kind === "loading" ? (
-        <ActivityIndicator style={styles.flex} accessibilityLabel="Loading conversation" />
+        <ActivityIndicator style={styles.flex} color={colors.accent} accessibilityLabel="Loading conversation" />
       ) : load.kind === "error" ? (
         <View style={styles.center}>
           <Text style={styles.errorText}>{load.message}</Text>
@@ -155,11 +159,20 @@ export default function App() {
             keyExtractor={(m) => m.id}
             onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: true })}
             ListEmptyComponent={<Text style={styles.empty}>Say hi to {characterName} 👋</Text>}
-            renderItem={({ item }) => (
-              <View style={[styles.bubble, item.role === "user" ? styles.mine : styles.theirs]}>
-                <Text style={item.role === "user" ? styles.mineText : styles.theirsText}>{item.content}</Text>
-              </View>
-            )}
+            renderItem={({ item }) =>
+              item.role === "user" ? (
+                <View style={[styles.bubble, styles.mine]}>
+                  <Text style={styles.mineText}>{item.content}</Text>
+                </View>
+              ) : (
+                <View style={styles.theirsRow}>
+                  <Avatar name={characterName} size={28} />
+                  <View style={[styles.bubble, styles.theirs]}>
+                    <Text style={styles.theirsText}>{item.content}</Text>
+                  </View>
+                </View>
+              )
+            }
             ListFooterComponent={
               <>
                 {typing && <Text style={styles.typing} accessibilityLiveRegion="polite">{characterName} is typing…</Text>}
@@ -183,6 +196,7 @@ export default function App() {
               value={draft}
               onChangeText={setDraft}
               placeholder="Message…"
+              placeholderTextColor={colors.textMuted}
               maxLength={MAX_MESSAGE_LENGTH}
               multiline
               accessibilityLabel="Message input"
@@ -206,29 +220,30 @@ export default function App() {
 
 const styles = StyleSheet.create({
   // Full-page background; on wide screens (web) the chat column is centered and capped at 720px.
-  page: { flex: 1, alignSelf: "stretch", backgroundColor: "#fff7f9", alignItems: "center" },
-  root: { flex: 1, width: "100%", maxWidth: 720, backgroundColor: "#fff7f9" },
+  page: { flex: 1, alignSelf: "stretch", backgroundColor: colors.bg, alignItems: "center" },
+  root: { flex: 1, width: "100%", maxWidth: 720, backgroundColor: colors.bg },
   flex: { flex: 1 },
   center: { flexGrow: 1, alignItems: "center", justifyContent: "center", gap: 12, padding: 24 },
-  signOut: { position: "absolute", right: 16, top: 16 },
-  signOutText: { color: "#d6336c", fontWeight: "600" },
-  header: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 8, borderBottomWidth: 1, borderColor: "#f1d7de" },
-  title: { fontSize: 22, fontWeight: "700", color: "#3a1d2b" },
-  subtitle: { fontSize: 13, color: "#7a5a68", marginTop: 2 },
+  signOut: { position: "absolute", right: 16, top: 22 },
+  signOutText: { color: colors.accent, fontWeight: "600" },
+  header: { paddingHorizontal: 16, paddingVertical: 10, backgroundColor: colors.surface, borderBottomWidth: 1, borderColor: colors.border },
+  headerRow: { flexDirection: "row", alignItems: "center", gap: 12 },
+  title: { fontSize: 20, fontWeight: "700", color: colors.text },
   list: { padding: 12, gap: 8 },
-  empty: { fontSize: 16, color: "#7a5a68" },
+  empty: { fontSize: 16, color: colors.textMuted },
   bubble: { maxWidth: "80%", paddingVertical: 8, paddingHorizontal: 12, borderRadius: 16 },
-  mine: { alignSelf: "flex-end", backgroundColor: "#d6336c" },
-  theirs: { alignSelf: "flex-start", backgroundColor: "#ffffff", borderWidth: 1, borderColor: "#f1d7de" },
-  mineText: { color: "#fff", fontSize: 16 },
-  theirsText: { color: "#3a1d2b", fontSize: 16 },
-  typing: { color: "#7a5a68", fontStyle: "italic", marginTop: 4 },
+  mine: { alignSelf: "flex-end", backgroundColor: colors.accent, borderBottomRightRadius: 4 },
+  theirsRow: { flexDirection: "row", alignItems: "flex-end", gap: 8, alignSelf: "flex-start", maxWidth: "85%" },
+  theirs: { backgroundColor: colors.bubbleTheirs, borderBottomLeftRadius: 4, flexShrink: 1, maxWidth: "100%" },
+  mineText: { color: colors.onAccent, fontSize: 16 },
+  theirsText: { color: colors.text, fontSize: 16 },
+  typing: { color: colors.textMuted, fontStyle: "italic", marginTop: 4 },
   errorRow: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 6 },
-  errorText: { color: "#c62828", fontSize: 14, textAlign: "center" },
-  retry: { color: "#d6336c", fontWeight: "700", fontSize: 14 },
-  composer: { flexDirection: "row", alignItems: "flex-end", padding: 8, gap: 8, borderTopWidth: 1, borderColor: "#f1d7de" },
-  input: { flex: 1, minHeight: 44, maxHeight: 120, backgroundColor: "#fff", borderRadius: 22, paddingHorizontal: 14, paddingVertical: 10, fontSize: 16, borderWidth: 1, borderColor: "#f1d7de" },
-  button: { height: 44, paddingHorizontal: 18, borderRadius: 22, backgroundColor: "#d6336c", justifyContent: "center" },
+  errorText: { color: colors.error, fontSize: 14, textAlign: "center" },
+  retry: { color: colors.accent, fontWeight: "700", fontSize: 14 },
+  composer: { flexDirection: "row", alignItems: "flex-end", padding: 8, gap: 8, backgroundColor: colors.surface, borderTopWidth: 1, borderColor: colors.border },
+  input: { flex: 1, minHeight: 44, maxHeight: 120, backgroundColor: colors.bg, color: colors.text, borderRadius: 22, paddingHorizontal: 14, paddingVertical: 10, fontSize: 16, borderWidth: 1, borderColor: colors.border },
+  button: { height: 44, paddingHorizontal: 18, borderRadius: 22, backgroundColor: colors.accent, justifyContent: "center" },
   disabled: { opacity: 0.4 },
-  buttonText: { color: "#fff", fontWeight: "600", fontSize: 16 },
+  buttonText: { color: colors.onAccent, fontWeight: "600", fontSize: 16 },
 });

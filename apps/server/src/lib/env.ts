@@ -5,6 +5,10 @@ const EnvSchema = z.object({
   DATABASE_URL: z.string().url(),
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   LLM_PROVIDER: z.enum(["mock", "gemini"]).default("mock"),
+  GEMINI_API_KEY: z.string().optional(),
+  GEMINI_MODEL: z.string().default("gemini-flash-latest"),
+  LLM_TIMEOUT_MS: z.coerce.number().int().positive().default(20_000),
+  HISTORY_TURNS: z.coerce.number().int().positive().max(50).default(20),
 });
 
 export type Env = z.infer<typeof EnvSchema>;

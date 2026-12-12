@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { createApp } from "./app.js";
 import { checkDb, prisma } from "./lib/db.js";
+import { createCache } from "./cache/cache.js";
 import { loadEnv } from "./lib/env.js";
 import { authService } from "./auth/service.js";
 import { requireAuth } from "./auth/middleware.js";
@@ -17,9 +18,19 @@ const env = loadEnv();
 const llm = createProvider(env);
 await seedCharacter(prisma);
 
+const cache = createCache(env.REDIS_URL, {
+  prefix: env.REDIS_KEY_PREFIX,
+  recentMax: env.CACHE_RECENT_MAX,
+  recentTtlS: env.CACHE_RECENT_TTL_S,
+  sessionTtlS: env.CACHE_SESSION_TTL_S,
+  profileTtlS: env.CACHE_PROFILE_TTL_S,
+  behaviourTtlS: env.CACHE_BEHAVIOUR_TTL_S,
+  responseTtlS: env.CACHE_RESPONSE_TTL_S,
+});
+
 const jwtCfg = { secret: env.JWT_SECRET, expiresIn: env.JWT_EXPIRES_IN };
-const chat = chatService({ prisma, llm, historyTurns: env.HISTORY_TURNS, dailyMessageLimit: env.DAILY_MESSAGE_LIMIT });
-const prefs = preferencesService(prisma);
+const chat = chatService({ prisma, llm, cache, historyTurns: env.HISTORY_TURNS, dailyMessageLimit: env.DAILY_MESSAGE_LIMIT });
+const prefs = preferencesService(prisma, cache);
 
 // Telegram bot: on when TELEGRAM_BOT_TOKEN is set. The webhook secret defaults to a hash of the token
 // (Telegram only allows A-Z a-z 0-9 _ - in it, so a hex digest fits).
@@ -34,12 +45,13 @@ const tg = env.TELEGRAM_BOT_TOKEN
 
 const app = createApp({
   checkDb,
-  api: { auth: authService(prisma, jwtCfg), chat, prefs, requireAuth: requireAuth(prisma, jwtCfg) },
+  cacheStatus: cache.status,
+  api: { auth: authService(prisma, jwtCfg, { onDelete: cache.forgetUser }), chat, prefs, requireAuth: requireAuth(prisma, jwtCfg) },
   telegram: tg ? { bot: telegramBot({ prisma, chat, prefs, api: tg.client }), secret: tg.secret } : undefined,
 });
 
 const server = app.listen(env.PORT, () => {
-  console.log(`[server] listening on http://localhost:${env.PORT} (llm=${llm.name}, telegram=${tg ? "on" : "off"})`);
+  console.log(`[server] listening on http://localhost:${env.PORT} (llm=${llm.name}, telegram=${tg ? "on" : "off"}, cache=${env.REDIS_URL ? "redis" : "off"})`);
 });
 
 let stopScheduler: (() => void) | null = null;
@@ -64,6 +76,7 @@ async function shutdown() {
   stopScheduler?.();
   server.close();
   await chat.idle();
+  await cache.close();
   await prisma.$disconnect();
   process.exit(0);
 }

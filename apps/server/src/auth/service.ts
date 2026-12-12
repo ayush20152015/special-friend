@@ -10,7 +10,11 @@ const DUMMY_HASH = bcrypt.hashSync("not-a-real-password", BCRYPT_ROUNDS);
 
 const toPublic = (u: User): PublicUser => ({ id: u.id, email: u.email ?? "", displayName: u.displayName });
 
-export function authService(prisma: PrismaClient, jwtCfg: JwtConfig, opts: { bcryptRounds?: number } = {}) {
+export function authService(
+  prisma: PrismaClient,
+  jwtCfg: JwtConfig,
+  opts: { bcryptRounds?: number; onDelete?: (userId: string) => Promise<void> } = {},
+) {
   const rounds = opts.bcryptRounds ?? BCRYPT_ROUNDS;
   const issue = (u: User): AuthResponse => ({ token: signToken(jwtCfg, u.id), user: toPublic(u) });
 
@@ -42,6 +46,8 @@ export function authService(prisma: PrismaClient, jwtCfg: JwtConfig, opts: { bcr
     /** Deletes the account and, via cascades, all its conversations, messages and memories. */
     async deleteAccount(userId: string): Promise<void> {
       await prisma.user.delete({ where: { id: userId } });
+      // Propagate deletion to derived stores (Redis cache).
+      await opts.onDelete?.(userId);
     },
 
     async me(userId: string): Promise<PublicUser> {

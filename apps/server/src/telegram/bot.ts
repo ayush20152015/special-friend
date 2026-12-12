@@ -232,7 +232,9 @@ export function telegramBot(deps: { prisma: PrismaClient; chat: ChatService; pre
         const cmd = rawCmd!.split("@")[0]!.toLowerCase();
         const arg = rest.join(" ").trim();
         if (cmd === "/delete") {
+          const existing = await prisma.user.findUnique({ where: { telegramId: String(msg.from.id) } });
           await prisma.user.deleteMany({ where: { telegramId: String(msg.from.id) } });
+          if (existing) await chat.cache.forgetUser(existing.id);
           return api.sendMessage(chatId, TEXT.deleted);
         }
         const user = await userFor(msg.from);

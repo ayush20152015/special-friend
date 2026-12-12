@@ -5,6 +5,7 @@ import { authService } from "../src/auth/service.js";
 import { requireAuth } from "../src/auth/middleware.js";
 import { chatService } from "../src/chat/service.js";
 import { preferencesService } from "../src/proactive/preferences.js";
+import type { Cache } from "../src/cache/cache.js";
 import { LlmError, type LlmProvider, type LlmRequest } from "../src/llm/index.js";
 
 export const prisma = new PrismaClient();
@@ -23,15 +24,16 @@ export class FakeProvider implements LlmProvider {
   }
 }
 
-export function makeApp(llm: LlmProvider, opts: { dailyMessageLimit?: number; rng?: () => number; llmRequestsPerMinute?: number } = {}) {
-  const chat = chatService({ prisma, llm, historyTurns: 20, retryBackoffMs: 0, dailyMessageLimit: opts.dailyMessageLimit, rng: opts.rng ?? (() => 0.9) });
+export function makeApp(llm: LlmProvider, opts: { dailyMessageLimit?: number; rng?: () => number; llmRequestsPerMinute?: number; cache?: Cache } = {}) {
+  const chat = chatService({ prisma, llm, historyTurns: 20, retryBackoffMs: 0, dailyMessageLimit: opts.dailyMessageLimit, rng: opts.rng ?? (() => 0.9), cache: opts.cache });
   return createApp({
     checkDb: async () => true,
+    cacheStatus: opts.cache?.status,
     api: {
       // Low bcrypt cost keeps tests fast; production uses 12.
-      auth: authService(prisma, jwtCfg, { bcryptRounds: 4 }),
+      auth: authService(prisma, jwtCfg, { bcryptRounds: 4, onDelete: opts.cache?.forgetUser }),
       chat,
-      prefs: preferencesService(prisma),
+      prefs: preferencesService(prisma, opts.cache),
       requireAuth: requireAuth(prisma, jwtCfg),
       authAttemptsPer15Min: 1000,
       requestsPerMinute: 10_000,

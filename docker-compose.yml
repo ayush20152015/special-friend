@@ -9,5 +9,11 @@ services:
       - "5432:5432"
     volumes:
       - sf_pgdata:/var/lib/postgresql/data
+  # Cache/session layer only. Postgres stays the source of truth; nothing here is the only copy.
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru"]
+    ports:
+      - "6379:6379"
 volumes:
   sf_pgdata:

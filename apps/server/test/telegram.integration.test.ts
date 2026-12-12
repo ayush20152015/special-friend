@@ -130,9 +130,9 @@ describe("telegram bot", () => {
     await bot.handleUpdate(msg("/suggestions"));
     expect(tg.sent.at(-1)!.text).toMatch(/No suggestions right now/);
     const user = await prisma.user.findUniqueOrThrow({ where: { telegramId: "111" } });
-    for (const t of ["Loves mango lassi", "Has a dog named Bruno"]) {
+    for (const [i, t] of ["Loves mango lassi", "Has a dog named Bruno"].entries()) {
       await prisma.userMemoryCandidate.create({
-        data: { userId: user.id, candidateText: t, normalizedText: t.toLowerCase(), category: "fact", confidence: 0.9, source: "test", expiresAt: new Date(Date.now() + 86_400_000) },
+        data: { userId: user.id, candidateText: t, normalizedText: t.toLowerCase(), category: "fact", confidence: 0.9, source: "test", createdAt: new Date(Date.now() - 60_000 + i * 1000), expiresAt: new Date(Date.now() + 86_400_000) },
       });
     }
     await bot.handleUpdate(msg("/suggestions"));

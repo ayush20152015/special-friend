@@ -200,7 +200,7 @@ export function candidateService(prisma: PrismaClient, memories: UserMemoryServi
 
     async list(userId: string): Promise<MemoryCandidate[]> {
       await expireOld(userId);
-      const rows = await prisma.userMemoryCandidate.findMany({ where: { userId, status: "pending" }, orderBy: { createdAt: "asc" } });
+      const rows = await prisma.userMemoryCandidate.findMany({ where: { userId, status: "pending" }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
       const relatedIds = rows.map((r) => r.relatedMemoryId).filter((x): x is string => !!x);
       const related = new Map(
         (await prisma.userMemory.findMany({ where: { userId, id: { in: relatedIds } } })).map((m) => [m.id, m.memoryText]),

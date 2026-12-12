@@ -62,9 +62,10 @@ export function chatService({ prisma, llm, historyTurns, dailyMessageLimit = 100
     } catch (err) {
       if (err instanceof LlmError) {
         // Log metadata only, never prompt or message content.
-        console.warn(`[llm] provider=${llm.name} kind=${err.kind} ms=${Date.now() - started}`);
+        console.warn(`[llm] provider=${llm.name} kind=${err.kind} ms=${Date.now() - started} detail=${JSON.stringify(err.detail ?? "")}`);
         const status = err.kind === "timeout" ? 504 : err.kind === "rate_limited" ? 503 : 502;
-        throw new HttpError(status, `llm_${err.kind}`, "She couldn't reply right now. Please try again.");
+        // `reason` is the provider's status (e.g. "429 RESOURCE_EXHAUSTED"); it helps diagnose without server logs.
+        throw new HttpError(status, `llm_${err.kind}`, "She couldn't reply right now. Please try again.", { reason: err.detail });
       }
       throw err;
     }

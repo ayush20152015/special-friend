@@ -91,10 +91,12 @@ describe("daily message limit", () => {
 describe("provider failures", () => {
   it("keeps the user message on timeout and returns 504", async () => {
     const id = await convo();
-    llm.queue.push(new LlmError("timeout", "t", true), new LlmError("timeout", "t", true));
+    llm.queue.push(new LlmError("timeout", "t", false, "no response in 45000ms"));
     const res = await alice.post(`/conversations/${id}/messages`).send({ content: "hello?" });
     expect(res.status).toBe(504);
     expect(res.body.error.code).toBe("llm_timeout");
+    expect(res.body.error.details.reason).toBe("no response in 45000ms");
+    expect(llm.calls).toHaveLength(1); // timeouts are not retried
     const rows = await prisma.message.findMany({ where: { conversationId: id } });
     expect(rows.map((r) => r.role)).toEqual(["user"]);
   });

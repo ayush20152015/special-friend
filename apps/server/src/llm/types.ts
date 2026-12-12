@@ -23,7 +23,8 @@ export interface LlmProvider {
 export type LlmErrorKind = "timeout" | "rate_limited" | "provider_error" | "malformed_response" | "blocked";
 
 export class LlmError extends Error {
-  constructor(public kind: LlmErrorKind, message: string, public retryable = false) {
+  /** `detail`: provider status/reason for diagnosis. Never contains prompt or message content. */
+  constructor(public kind: LlmErrorKind, message: string, public retryable = false, public detail?: string) {
     super(message);
     this.name = "LlmError";
   }

@@ -39,7 +39,7 @@ export class ApiRequestError extends Error {
   }
 }
 
-async function call<T>(path: string, init: RequestInit = {}, timeoutMs = 45_000): Promise<T> {
+async function call<T>(path: string, init: RequestInit = {}, timeoutMs = 75_000): Promise<T> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   let res: Response;

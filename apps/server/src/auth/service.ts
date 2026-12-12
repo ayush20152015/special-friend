@@ -39,6 +39,11 @@ export function authService(prisma: PrismaClient, jwtCfg: JwtConfig, opts: { bcr
       return issue(user);
     },
 
+    /** Deletes the account and, via cascades, all its conversations, messages and memories. */
+    async deleteAccount(userId: string): Promise<void> {
+      await prisma.user.delete({ where: { id: userId } });
+    },
+
     async me(userId: string): Promise<PublicUser> {
       const user = await prisma.user.findUnique({ where: { id: userId } });
       if (!user) throw new HttpError(401, "unauthenticated", "Please log in again");

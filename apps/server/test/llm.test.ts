@@ -20,8 +20,27 @@ describe("GeminiProvider", () => {
     expect((f.mock.calls[0] as any)[1].headers["x-goog-api-key"]).toBe("test-key");
   });
 
-  it("maps 429 to retryable rate_limited", async () => {
-    await expect(make((async () => jsonRes(429, {})) as any).generate(req)).rejects.toMatchObject({ kind: "rate_limited", retryable: true });
+  it("maps 429 to retryable rate_limited with Google's reason", async () => {
+    const res = () => jsonRes(429, { error: { status: "RESOURCE_EXHAUSTED", message: "Quota exceeded" } });
+    await expect(make((async () => res()) as any).generate(req)).rejects.toMatchObject({
+      kind: "rate_limited",
+      retryable: true,
+      detail: "429 RESOURCE_EXHAUSTED Quota exceeded",
+    });
+  });
+
+  it("ignores hidden thought parts and reports finishReason on empty output", async () => {
+    const thoughtOnly = async () => jsonRes(200, { candidates: [{ finishReason: "MAX_TOKENS", content: { parts: [{ text: "reasoning", thought: true }] } }] });
+    await expect(make(thoughtOnly as any).generate(req)).rejects.toMatchObject({ kind: "malformed_response", detail: "finishReason=MAX_TOKENS" });
+    const mixed = async () => jsonRes(200, { candidates: [{ content: { parts: [{ text: "x", thought: true }, { text: "Hello" }] } }] });
+    await expect(make(mixed as any).generate(req)).resolves.toMatchObject({ text: "Hello" });
+  });
+
+  it("turns thinking down for known flash models", async () => {
+    const { thinkingConfigFor } = await import("../src/llm/gemini.js");
+    expect(thinkingConfigFor("gemini-2.5-flash")).toEqual({ thinkingConfig: { thinkingBudget: 0 } });
+    expect(thinkingConfigFor("gemini-3-flash")).toEqual({ thinkingConfig: { thinkingLevel: "low" } });
+    expect(thinkingConfigFor("gemini-flash-latest")).toEqual({});
   });
 
   it("maps 500 to retryable provider_error and 400 to non-retryable", async () => {
@@ -37,7 +56,7 @@ describe("GeminiProvider", () => {
   it("times out", async () => {
     const hang = ((_u: string, init: RequestInit) =>
       new Promise((_r, reject) => init.signal!.addEventListener("abort", () => reject(Object.assign(new Error("aborted"), { name: "AbortError" }))))) as any;
-    await expect(make(hang, 20).generate(req)).rejects.toMatchObject({ kind: "timeout" });
+    await expect(make(hang, 20).generate(req)).rejects.toMatchObject({ kind: "timeout", retryable: false });
   });
 });
 

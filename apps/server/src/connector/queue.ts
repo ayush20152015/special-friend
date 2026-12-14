@@ -103,6 +103,27 @@ export function connectorQueue(opts: ConnectorOptions = {}) {
       return jobs;
     },
 
+    /**
+     * Trigger side: waits until at least one job is available (without taking it) or waitMs passes, and
+     * returns how many are waiting. A script holding this open keeps the session "online" at no LLM cost;
+     * when it returns a count above 0 the session wakes and calls next().
+     */
+    async waitForWork(waitMs: number): Promise<number> {
+      lastPollAt = now();
+      if (available().length) return available().length;
+      await new Promise<void>((resolve) => {
+        const done = () => {
+          clearTimeout(t);
+          waiters.delete(done);
+          resolve();
+        };
+        const t = setTimeout(done, waitMs);
+        waiters.add(done);
+      });
+      lastPollAt = now();
+      return available().length;
+    },
+
     /** Session side: the reply for a job. False if the job is unknown or already timed out. */
     submit(jobId: string, text: string, model = CONNECTOR_MODEL): boolean {
       const p = pending.get(jobId);

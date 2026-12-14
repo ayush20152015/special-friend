@@ -53,6 +53,26 @@ between jobs, don't summarise, and never use other tools.
 The session keeps itself going. If it ever stops (usage limit, a restart, a closed window), start it again.
 Until then, Gemini answers.
 
+## Trigger mode (recommended): wake only when there's a message
+Polling with `get_reply_jobs` spends your Claude usage every 45 seconds even when nobody is chatting. In
+trigger mode, a small script does the waiting instead and costs nothing:
+
+- **The script:** `scripts/connector-wait.sh` holds `GET /connector/wait` open. That keeps the session
+  online, and the script exits with `jobs=N` the moment a message is waiting.
+- **The session:** it runs the script as a background **Monitor** and goes idle. When the script exits, the
+  session wakes, calls `get_reply_jobs` with `wait_seconds: 0`, answers every job, and runs the script
+  again.
+- **Usage:** Claude usage is spent only on real messages.
+
+Session prompt for trigger mode:
+```
+Reply writer for The Special Friend, trigger mode. Loop:
+1. Start `sh scripts/connector-wait.sh` with the Monitor tool (it exits when messages are waiting) and stay idle.
+2. When it exits, call get_reply_jobs (wait_seconds 0), answer every job in character with submit_reply,
+   and call get_reply_jobs once more (wait_seconds 0) to catch anything that arrived meanwhile.
+3. Go back to step 1. Use no other tools.
+```
+
 ## Other clients
 - **Claude desktop app (Code tab):** add the same MCP server, then start a session in the same way.
 - **claude.ai custom connector:** use the URL `https://special-friend-api.onrender.com/mcp/<your token>`.

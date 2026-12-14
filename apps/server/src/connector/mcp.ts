@@ -96,6 +96,13 @@ export function connectorRouter(queue: ConnectorQueue, token: string) {
       if (!res.headersSent) res.status(500).json({ error: { code: "internal", message: "MCP request failed" } });
     }
   };
+  // Wake-up trigger for scripts (no MCP): GET /connector/wait?seconds=50 holds until a message is waiting.
+  r.get("/connector/wait", async (req, res) => {
+    if (!matches(bearer(req), token)) return res.status(401).json({ error: { code: "unauthorized", message: "Bad connector token" } });
+    const seconds = Math.min(Math.max(Number(req.query.seconds) || 50, 1), 55);
+    const pending = await queue.waitForWork(seconds * 1000);
+    res.set("Cache-Control", "no-store").json({ pending });
+  });
   const bearer = (req: Request) => /^Bearer (.+)$/.exec(req.header("authorization") ?? "")?.[1];
   r.all(CONNECTOR_PATH, (req, res) => void handle(req, res, bearer(req)));
   r.all(`${CONNECTOR_PATH}/:token`, (req, res) => void handle(req, res, req.params.token));

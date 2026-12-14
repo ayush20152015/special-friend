@@ -7,6 +7,7 @@ import { characterProfile } from "../character/profile.js";
 import type { ChatService } from "../chat/service.js";
 import { HttpError } from "../lib/errors.js";
 import type { PreferencesService } from "../proactive/preferences.js";
+import { PERSONALIZATION_NOTICE } from "../proactive/preferences.js";
 import type { ProactiveChannel } from "../proactive/scheduler.js";
 import { isTelegramUnreachable, type TelegramApi } from "./client.js";
 
@@ -354,6 +355,13 @@ export function telegramBot(deps: { prisma: PrismaClient; chat: ChatService; pre
         const convo = await chat.getOrCreateConversation(user.id);
         const { reply } = await chat.sendMessage(user.id, convo.id, text);
         await api.sendMessage(chatId, reply.content);
+        // One-time notice that personalization is on (best effort; never blocks the chat).
+        if (user.personalizationEnabled && !user.personalizationNoticeAt) {
+          await api
+            .sendMessage(chatId, PERSONALIZATION_NOTICE)
+            .then(() => prefs.ackPersonalizationNotice(user.id))
+            .catch((e) => console.warn("[telegram] personalization notice failed:", (e as Error).message));
+        }
       } catch (err) {
         if (err instanceof HttpError && err.code === "daily_limit_reached") {
           mark("daily_limit");

@@ -16,7 +16,7 @@ import { isValidTimezone } from "../lib/time.js";
  * quiet_hours stores {start,end}, {off:true}, or {} (= default).
  */
 export function readPreferences(
-  user: Pick<User, "timezone" | "notificationPreferences" | "quietHours" | "personalizationEnabled">,
+  user: Pick<User, "timezone" | "notificationPreferences" | "quietHours" | "personalizationEnabled"> & Partial<Pick<User, "personalizationNoticeAt">>,
 ): Preferences {
   const notifications = NotificationPrefs.parse(
     user.notificationPreferences && typeof user.notificationPreferences === "object" ? user.notificationPreferences : {},
@@ -24,11 +24,17 @@ export function readPreferences(
   const raw = (user.quietHours ?? {}) as Record<string, unknown>;
   const quietHours = raw.off ? null : QuietHours.safeParse(raw).data ?? { ...DEFAULT_QUIET_HOURS };
   const timezone = isValidTimezone(user.timezone) ? user.timezone : DEFAULT_TIMEZONE;
-  return { timezone, notifications, quietHours, personalization: user.personalizationEnabled };
+  return {
+    timezone,
+    notifications,
+    quietHours,
+    personalization: user.personalizationEnabled,
+    personalizationNoticePending: user.personalizationEnabled && !user.personalizationNoticeAt,
+  };
 }
 
 /** Bump when the cached shape changes so old entries are ignored. */
-export const PREFERENCES_CACHE_VERSION = 2;
+export const PREFERENCES_CACHE_VERSION = 3;
 
 export function preferencesService(prisma: PrismaClient, cache: Cache = noCache()) {
   return {
@@ -55,14 +61,28 @@ export function preferencesService(prisma: PrismaClient, cache: Cache = noCache(
           timezone: patch.timezone ?? current.timezone,
           notificationPreferences: notifications,
           quietHours: quietHours ? quietHours : { off: true },
-          ...(patch.personalization !== undefined ? { personalizationEnabled: patch.personalization } : {}),
+          // Choosing either way means they know about it: no notice needed.
+          ...(patch.personalization !== undefined ? { personalizationEnabled: patch.personalization, personalizationNoticeAt: new Date() } : {}),
         },
       });
       // Invalidate after the durable write, so the next read can't see stale settings.
       await cache.del(cache.keys.profile(userId));
       return readPreferences(saved);
     },
+
+    /** Records that the user has seen the "personalization is on" notice. */
+    async ackPersonalizationNotice(userId: string): Promise<Preferences> {
+      const saved = await prisma.user.update({ where: { id: userId }, data: { personalizationNoticeAt: new Date() } });
+      await cache.del(cache.keys.profile(userId));
+      return readPreferences(saved);
+    },
   };
 }
+
+/** The one-time notice. Kept short; says what it does, what it never does, and how to turn it off. */
+export const PERSONALIZATION_NOTICE =
+  "Ek chhoti si baat 🙂 Main tumhari baaton se kuch cheezein yaad rakhne ke liye suggest kar sakti hoon " +
+  "(jaise favourite food ya exam dates), taaki aur better baat kar sakun. Kuch bhi tab tak save nahi hota " +
+  "jab tak tum khud /suggestions mein haan na bolo. Nahi chahiye? /personalization off bhej do.";
 
 export type PreferencesService = ReturnType<typeof preferencesService>;

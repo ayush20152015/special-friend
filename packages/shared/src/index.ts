@@ -155,6 +155,8 @@ export const Preferences = z.object({
   quietHours: QuietHours,
   /** Consent to suggest memories from conversations. Off by default. */
   personalization: z.boolean(),
+  /** True until the user has been told that personalization is on (shown once). */
+  personalizationNoticePending: z.boolean().optional(),
 });
 export type Preferences = z.infer<typeof Preferences>;
 

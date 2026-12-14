@@ -97,6 +97,8 @@ export const api = {
   },
 
   preferences: () => call<{ preferences: Preferences }>("/me/preferences"),
+  ackPersonalizationNotice: () =>
+    call<{ preferences: Preferences }>("/me/preferences/personalization-notice/ack", { method: "POST" }),
   updatePreferences: (b: UpdatePreferencesRequest) =>
     call<{ preferences: Preferences }>("/me/preferences", { method: "PUT", body: JSON.stringify(b) }),
 

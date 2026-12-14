@@ -20,6 +20,10 @@ export function meRouter(chat: ChatService, prefs: PreferencesService) {
     res.json({ preferences: await prefs.update(uid(res), req.body) });
   }));
 
+  r.post("/preferences/personalization-notice/ack", wrap(async (_req, res) => {
+    res.json({ preferences: await prefs.ackPersonalizationNotice(uid(res)) });
+  }));
+
   r.get("/memories", wrap(async (_req, res) => res.json({ memories: await chat.memories.list(uid(res)) })));
   r.post("/memories", validateBody(MemoryWrite), wrap(async (req, res) => {
     res.status(201).json({ memory: await chat.memories.add(uid(res), req.body.text, "web") });

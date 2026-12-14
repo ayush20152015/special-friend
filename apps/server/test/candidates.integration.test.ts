@@ -184,11 +184,18 @@ describe("review", () => {
     expect((await bob.post(`/me/memory-candidates/${c!.id}/confirm`)).status).toBe(404);
   });
 
-  it("personalization consent is off by default and can be switched", async () => {
+  it("personalization is on by default, with a one-time notice, and can be turned off", async () => {
     const app = makeApp(llm);
     const u = await signUp(app, "carol");
-    expect((await u.get("/me/preferences")).body.preferences.personalization).toBe(false);
-    expect((await u.put("/me/preferences").send({ personalization: true })).body.preferences.personalization).toBe(true);
+    expect((await u.get("/me/preferences")).body.preferences).toMatchObject({ personalization: true, personalizationNoticePending: true });
+    const acked = await u.post("/me/preferences/personalization-notice/ack");
+    expect(acked.body.preferences).toMatchObject({ personalization: true, personalizationNoticePending: false });
+    expect((await u.put("/me/preferences").send({ personalization: false })).body.preferences).toMatchObject({ personalization: false, personalizationNoticePending: false });
+  });
+
+  it("choosing either way also counts as having seen the notice", async () => {
+    const u = await signUp(makeApp(llm), "dave");
+    expect((await u.put("/me/preferences").send({ personalization: true })).body.preferences.personalizationNoticePending).toBe(false);
   });
 
   it("deleting the account deletes candidates and revisions", async () => {

@@ -62,7 +62,9 @@ describe("telegram bot", () => {
   it("replies to text through the shared chat service and stores history", async () => {
     llm.queue.push("Achha ji! Kaise ho?");
     await bot.handleUpdate(msg("Sorry, aaj busy tha"));
-    expect(tg.sent.at(-1)).toEqual({ chatId: 111, text: "Achha ji! Kaise ho?" });
+    // Her reply, then (first chat only) the one-time personalization notice.
+    expect(tg.sent.at(-2)).toEqual({ chatId: 111, text: "Achha ji! Kaise ho?" });
+    expect(tg.sent.at(-1)!.text).toMatch(/personalization off/);
     expect(tg.typing).toBeGreaterThan(0);
     const rows = await prisma.message.findMany({ orderBy: { createdAt: "asc" } });
     expect(rows.map((r) => [r.role, r.content])).toEqual([["user", "Sorry, aaj busy tha"], ["assistant", "Achha ji! Kaise ho?"]]);
@@ -128,6 +130,9 @@ describe("telegram bot", () => {
 
   it("/personalization, /suggestions, /keep and /discard manage suggested memories", async () => {
     await bot.handleUpdate(msg("/settings"));
+    expect(tg.sent.at(-1)!.text).toMatch(/Memory suggestions from chats: on/); // on by default
+    await bot.handleUpdate(msg("/personalization off"));
+    await bot.handleUpdate(msg("/settings"));
     expect(tg.sent.at(-1)!.text).toMatch(/Memory suggestions from chats: off/);
     await bot.handleUpdate(msg("/personalization on"));
     await bot.handleUpdate(msg("/suggestions"));
@@ -185,6 +190,18 @@ describe("telegram bot", () => {
     expect(p.preferences).toMatchObject({ language: "hinglish", responseLength: "short", romance: "off" });
     await bot.handleUpdate(msg("/style banana"));
     expect(tg.sent.at(-1)!.text).toMatch(/Try: \/style/);
+  });
+
+  it("tells a user once, after her reply, that personalization is on", async () => {
+    await bot.handleUpdate(msg("hi"));
+    const texts = tg.sent.map((m) => m.text);
+    expect(texts.filter((t) => t.includes("/personalization off"))).toHaveLength(1);
+    expect(texts.indexOf(texts.find((t) => t.includes("/personalization off"))!)).toBe(texts.length - 1); // after the reply
+    await bot.handleUpdate(msg("aur batao"));
+    expect(tg.sent.filter((m) => m.text.includes("/personalization off"))).toHaveLength(1);
+    const u = await prisma.user.findFirstOrThrow();
+    expect(u.personalizationEnabled).toBe(true);
+    expect(u.personalizationNoticeAt).not.toBeNull();
   });
 
   it("unknown commands get a hint", async () => {

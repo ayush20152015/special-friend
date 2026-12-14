@@ -1,3 +1,5 @@
+import { connectorRouter } from "./connector/mcp.js";
+import type { ConnectorQueue } from "./connector/queue.js";
 import { internalRouter } from "./routes/internal.js";
 import type { PersonalizationJob } from "./personalization/job.js";
 import express, { type RequestHandler } from "express";
@@ -16,6 +18,8 @@ import type { ChatService } from "./chat/service.js";
 import type { AuthService } from "./auth/service.js";
 
 export interface AppDeps {
+  /** Claude session connector (MCP). */
+  connector?: { queue: ConnectorQueue; token: string };
   /** Allowed browser origins; empty/undefined = any (development). */
   corsOrigins?: string[];
   checkDb: () => Promise<boolean>;
@@ -51,6 +55,8 @@ export function createApp(deps: AppDeps) {
   app.use(express.json({ limit: "16kb" }));
   // Before the per-IP limiter: all Telegram traffic arrives from Telegram's few IPs.
   if (deps.telegram) app.use(telegramRouter(deps.telegram.bot, deps.telegram.secret));
+  // Before the per-IP limiter: the session long-polls from one IP.
+  if (deps.connector) app.use(connectorRouter(deps.connector.queue, deps.connector.token));
   if (deps.personalization) app.use(internalRouter(deps.personalization.job, deps.personalization.secret));
   app.use(rateLimit({ windowMs: 60_000, limit: deps.api?.requestsPerMinute ?? 120, standardHeaders: "draft-7", legacyHeaders: false }));
 

@@ -14,6 +14,7 @@ import { loadEnv } from "./lib/env.js";
 import { authService } from "./auth/service.js";
 import { requireAuth } from "./auth/middleware.js";
 import { createProvider } from "./llm/index.js";
+import { connectorQueue } from "./connector/queue.js";
 import { chatService } from "./chat/service.js";
 import { seedCharacter } from "./character/seed.js";
 import { preferencesService } from "./proactive/preferences.js";
@@ -27,7 +28,9 @@ import { createBehaviourController } from "./behaviour/controller.js";
 import { personalizationJob } from "./personalization/job.js";
 
 const env = loadEnv();
-const llm = createProvider(env);
+// Claude session connector: when on, a Claude session connected over MCP writes replies; Gemini is the backup.
+const connector = env.CLAUDE_CONNECTOR_TOKEN ? connectorQueue({ replyTimeoutMs: env.CLAUDE_CONNECTOR_TIMEOUT_MS }) : null;
+const llm = createProvider(env, connector?.provider);
 await seedCharacter(prisma);
 
 const cache = createCache(env.REDIS_URL, {
@@ -70,6 +73,7 @@ const personalization = env.PERSONALIZATION_JOB_SECRET
   : undefined;
 
 const app = createApp({
+  connector: connector && env.CLAUDE_CONNECTOR_TOKEN ? { queue: connector, token: env.CLAUDE_CONNECTOR_TOKEN } : undefined,
   corsOrigins: env.CORS_ORIGINS?.split(",").map((o) => o.trim()).filter(Boolean),
   personalization,
   components: async () => {
@@ -77,6 +81,7 @@ const app = createApp({
     return {
       embeddings: embedder?.model ?? "off",
       behaviour: behaviour.name,
+      ...(connector ? { connector: connector.status() } : {}),
       nightly: last ? { status: last.status, runDate: last.runDate, finishedAt: last.finishedAt?.toISOString() ?? null } : null,
     };
   },
@@ -96,7 +101,7 @@ if (embedder) {
 }
 
 const server = app.listen(env.PORT, () => {
-  console.log(`[server] listening on http://localhost:${env.PORT} (llm=${llm.name}, telegram=${tg ? "on" : "off"}, cache=${env.REDIS_URL ? "redis" : "off"}, embeddings=${embedder?.model ?? "off"}, behaviour=${behaviour.name}, nightly=${personalization ? "on" : "off"}, keep-awake=${stopKeepAwake ? `${keepAwakeMs / 60000}min` : "off"})`);
+  console.log(`[server] listening on http://localhost:${env.PORT} (llm=${llm.name}${connector ? "+backup" : ""}, telegram=${tg ? "on" : "off"}, cache=${env.REDIS_URL ? "redis" : "off"}, embeddings=${embedder?.model ?? "off"}, behaviour=${behaviour.name}, nightly=${personalization ? "on" : "off"}, keep-awake=${stopKeepAwake ? `${keepAwakeMs / 60000}min` : "off"})`);
 });
 
 let stopScheduler: (() => void) | null = null;

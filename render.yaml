@@ -33,6 +33,8 @@ services:
         value: 7d
       - key: TELEGRAM_BOT_TOKEN
         sync: false # from @BotFather; you enter it in the Render dashboard. Leave empty to turn the bot off.
+      - key: CLAUDE_CONNECTOR_TOKEN
+        sync: false # optional: a Claude session writes replies over MCP (docs/claude-connector.md); Gemini is the backup
       - key: DAILY_MESSAGE_LIMIT
         value: "100" # per user, rolling 24h; protects Gemini spend now that sign-up is open
       - key: REDIS_URL

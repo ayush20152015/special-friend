@@ -5,7 +5,33 @@ import { LlmError, type LlmProvider, type LlmRequest, type LlmResult } from "./t
 
 export * from "./types.js";
 
-export function createProvider(env: Env): LlmProvider {
+export function createProvider(env: Env, connector?: LlmProvider): LlmProvider {
+  const base = baseProvider(env);
+  return connector ? new PrimaryWithBackup(connector, base) : base;
+}
+
+/**
+ * A primary provider (the Claude session connector) with a backup (Gemini or mock). Any failure of the primary
+ * (offline, timeout, error) goes to the backup at once, so a missing laptop session never silences the bot.
+ */
+export class PrimaryWithBackup implements LlmProvider {
+  readonly name: string;
+  constructor(private primary: LlmProvider, private backup: LlmProvider) {
+    this.name = primary.name;
+  }
+
+  async generate(req: LlmRequest): Promise<LlmResult> {
+    try {
+      return await this.primary.generate(req);
+    } catch (err) {
+      const kind = err instanceof LlmError ? err.kind : "provider_error";
+      console.warn(`[llm] ${this.primary.name} unavailable (${kind}${err instanceof LlmError && err.detail ? `: ${err.detail}` : ""}); using ${this.backup.name}`);
+      return this.backup.generate(req);
+    }
+  }
+}
+
+function baseProvider(env: Env): LlmProvider {
   if (env.LLM_PROVIDER === "gemini") {
     if (!env.GEMINI_API_KEY) throw new Error("GEMINI_API_KEY is required when LLM_PROVIDER=gemini");
     const models = [env.GEMINI_MODEL, ...env.GEMINI_FALLBACK_MODELS.split(",").map((m) => m.trim()).filter(Boolean)];

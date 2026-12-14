@@ -32,6 +32,13 @@ They reset on every restart.
 2. Render dashboard → `special-friend-api` → Logs. Look for `[telegram]`, `[llm]` and `[behaviour]` lines.
    They hold metadata only.
 
+## Claude session connector
+- `/health` → `components.connector.online` is true while a session is polling.
+- If replies come from Gemini (`providerModel` is not `claude-session`) while you expect the session, check
+  that the session is still running and `lastPollAt` is recent.
+- If replies take too long, the session is slow or busy: `timedOut` counts the messages Gemini answered
+  after the 90 s wait.
+
 ## Deploy and roll back
 - **Deploy:** merge to `main`. Render builds, runs `prisma migrate deploy`, then starts.
 - **Check a deploy:**

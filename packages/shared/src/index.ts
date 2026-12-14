@@ -28,6 +28,17 @@ export const HealthResponse = z.object({
     .object({
       embeddings: z.string(),
       behaviour: z.string(),
+      /** Claude session connector: online = a session polled in the last 90 s. Counts only. */
+      connector: z
+        .object({
+          online: z.boolean(),
+          lastPollAt: z.string().nullable(),
+          pending: z.number(),
+          answered: z.number(),
+          timedOut: z.number(),
+          skippedOffline: z.number(),
+        })
+        .optional(),
       nightly: z.object({ status: z.string(), runDate: z.string(), finishedAt: z.string().nullable() }).nullable(),
     })
     .optional(),

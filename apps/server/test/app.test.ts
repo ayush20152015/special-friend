@@ -67,4 +67,11 @@ describe("loadEnv", () => {
   it("rejects a missing DATABASE_URL without leaking values", () => {
     expect(() => loadEnv({ PORT: "4000" })).toThrow(/DATABASE_URL/);
   });
+
+  it("trims secrets pasted with a trailing newline or spaces", () => {
+    const token = "a1b2".repeat(16);
+    const env = loadEnv({ DATABASE_URL: "postgresql://x@y/z", CLAUDE_CONNECTOR_TOKEN: `${token}\n`, JWT_SECRET: `  ${"s".repeat(40)} ` });
+    expect(env.CLAUDE_CONNECTOR_TOKEN).toBe(token);
+    expect(env.JWT_SECRET).toBe("s".repeat(40));
+  });
 });

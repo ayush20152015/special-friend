@@ -33,6 +33,8 @@ export default function App() {
   // Set when the user message was saved but the reply failed; offers a retry.
   const [replyError, setReplyError] = useState<string | null>(null);
   const [showSettings, setShowSettings] = useState(false);
+  /** One-time notice that personalization is on. */
+  const [personalizationNotice, setPersonalizationNotice] = useState(false);
   const listRef = useRef<FlatList<ChatMessage>>(null);
 
   const start = useCallback(async () => {
@@ -43,6 +45,7 @@ export default function App() {
       setConversationId(conversation.id);
       setCharacterName(conversation.characterName);
       setMessages(messages);
+      api.preferences().then((p) => setPersonalizationNotice(!!p.preferences.personalizationNoticePending)).catch(() => {});
       setReplyError(messages.at(-1)?.role === "user" ? "She hasn't replied to your last message." : null);
       setLoad({ kind: "ready" });
     } catch (e) {
@@ -168,6 +171,34 @@ export default function App() {
         </View>
       ) : (
         <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+          {personalizationNotice && (
+            <View style={styles.notice} accessibilityLiveRegion="polite">
+              <Text style={styles.noticeText}>
+                {characterName} can suggest things to remember from your chats (like your favourite food or exam dates) for a
+                better experience. Nothing is saved unless you keep it in Settings.
+              </Text>
+              <View style={styles.noticeRow}>
+                <Pressable
+                  onPress={() => {
+                    setPersonalizationNotice(false);
+                    api.ackPersonalizationNotice().catch(() => {});
+                  }}
+                  accessibilityRole="button"
+                >
+                  <Text style={styles.noticeButton}>OK</Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => {
+                    setPersonalizationNotice(false);
+                    api.updatePreferences({ personalization: false }).catch(() => {});
+                  }}
+                  accessibilityRole="button"
+                >
+                  <Text style={styles.noticeButton}>Turn off</Text>
+                </Pressable>
+              </View>
+            </View>
+          )}
           <FlatList
             ref={listRef}
             style={styles.flex}
@@ -236,6 +267,10 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
+  notice: { margin: 8, padding: 10, borderRadius: 10, backgroundColor: colors.noticeBg, gap: 6 },
+  noticeText: { color: colors.text, fontSize: 13, lineHeight: 18 },
+  noticeRow: { flexDirection: "row", gap: 18, justifyContent: "flex-end" },
+  noticeButton: { color: colors.accent, fontWeight: "600" },
   // Full-page background; on wide screens (web) the chat column is centered and capped at 720px.
   page: { flex: 1, alignSelf: "stretch", backgroundColor: colors.bg, alignItems: "center" },
   root: { flex: 1, width: "100%", maxWidth: 720, backgroundColor: colors.bg },

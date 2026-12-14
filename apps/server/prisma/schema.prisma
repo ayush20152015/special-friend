@@ -60,7 +60,9 @@ model User {
   notificationPreferences Json     @default("{}") @map("notification_preferences")
   quietHours              Json     @default("{}") @map("quiet_hours")
   /// Consent to learn from conversations (memory suggestions, later profile updates). Off by default.
-  personalizationEnabled  Boolean  @default(false) @map("personalization_enabled")
+  personalizationEnabled  Boolean  @default(true) @map("personalization_enabled")
+  /// When the user was told personalization is on (shown once, on their next chat). Null = not told yet.
+  personalizationNoticeAt DateTime? @map("personalization_notice_at")
   createdAt               DateTime @default(now()) @map("created_at")
 
   conversations      Conversation[]

@@ -4,3 +4,6 @@ dist/
 .expo/
 *.log
 .DS_Store
+# Local Claude connector config (holds the connector token)
+.mcp.json
+.claude/connector-token

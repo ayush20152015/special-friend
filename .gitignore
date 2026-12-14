@@ -7,3 +7,4 @@ dist/
 # Local Claude connector config (holds the connector token)
 .mcp.json
 .claude/connector-token
+.claude/personalization-secret

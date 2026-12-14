@@ -14,6 +14,10 @@ const EnvSchema = z.object({
   BEHAVIOUR_TIMEOUT_MS: z.coerce.number().int().min(100).default(1500),
   /** Bearer token for the ML service (its SF_BEHAVIOUR_TOKEN). */
   BEHAVIOUR_SERVICE_TOKEN: z.string().min(16).optional(),
+  /** Claude session connector (MCP at /mcp). Set to turn it on; the session writes replies, Gemini is the backup. */
+  CLAUDE_CONNECTOR_TOKEN: z.string().regex(/^[A-Za-z0-9_-]{32,256}$/, "32-256 letters, digits, _ or -").optional(),
+  /** How long a message waits for the Claude session before the backup replies. */
+  CLAUDE_CONNECTOR_TIMEOUT_MS: z.coerce.number().int().min(5_000).max(300_000).default(90_000),
   /** Bearer token for POST /internal/personalization/run (the nightly GitHub Action). Unset = endpoint off. */
   PERSONALIZATION_JOB_SECRET: z.string().min(32).optional(),
   /** Days to keep feedback events and per-message behaviour labels (pruned by the nightly job). 0 = forever. */

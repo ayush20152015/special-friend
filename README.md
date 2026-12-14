@@ -52,6 +52,11 @@ npm run dev:mobile          # scan the QR code with Expo Go
 To reach the server from a phone, set `EXPO_PUBLIC_API_URL` in `.env` to your computer's LAN IP
 (for example `http://192.168.1.10:4000`). It must be on the same Wi-Fi.
 
+## Claude session connector
+
+Optional: a Claude session on your computer writes Aanya's replies through an MCP connector, and Gemini
+answers whenever no session is online. See [docs/claude-connector.md](docs/claude-connector.md).
+
 ## Using a real LLM
 
 The server uses the free offline `mock` provider by default. To chat with Gemini:

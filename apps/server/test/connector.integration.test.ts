@@ -1,5 +1,9 @@
 /** Claude session connector: queue, backup, and the MCP endpoint end to end. */
 import type { AddressInfo } from "node:net";
+import { spawn } from "node:child_process";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { Server } from "node:http";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import request from "supertest";
@@ -47,6 +51,18 @@ describe("connector queue", () => {
     expect((await q.next())[0]!.id).toBe(job!.id); // lease expired
     await expect(reply).rejects.toMatchObject({ kind: "timeout" });
     expect(q.submit(job!.id, "late")).toBe(false);
+  });
+
+  it("waitForWork keeps the session online and returns when a job arrives, without taking it", async () => {
+    const q = connectorQueue();
+    expect(await q.waitForWork(10)).toBe(0);
+    expect(q.status().online).toBe(true);
+    const waiting = q.waitForWork(2000);
+    const reply = q.provider.generate(req);
+    expect(await waiting).toBe(1);
+    const [job] = await q.next(); // still there for the session
+    q.submit(job!.id, "ok");
+    expect((await reply).text).toBe("ok");
   });
 
   it("the backup answers whenever the session can't", async () => {
@@ -99,6 +115,32 @@ describe("MCP endpoint", () => {
       expect(c.getInstructions()).toMatch(/submit_reply/);
       await c.close();
     }
+  });
+
+  it("wait endpoint needs the token and reports waiting jobs", async () => {
+    expect((await request(app).get("/connector/wait?seconds=1")).status).toBe(401);
+    const res = await request(app).get("/connector/wait?seconds=1").set("Authorization", `Bearer ${TOKEN}`);
+    expect(res.body).toEqual({ pending: 0 });
+    expect(q.status().online).toBe(true);
+  });
+
+  it("the trigger script exits with jobs=1 when a message arrives (and never prints the token)", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "sf-trigger-"));
+    writeFileSync(join(dir, "token"), `${TOKEN}\n`);
+    const script = join(__dirname, "../../../scripts/connector-wait.sh");
+    const child = spawn("sh", [script], { env: { ...process.env, SF_API: base, SF_CONNECTOR_TOKEN_FILE: join(dir, "token") } });
+    let out = "";
+    child.stdout.on("data", (d) => (out += d));
+    const exited = new Promise<number>((r) => child.on("exit", (c) => r(c ?? -1)));
+    await new Promise((r) => setTimeout(r, 500)); // script is waiting (session online)
+    expect(q.status().online).toBe(true);
+    const reply = q.provider.generate(req);
+    expect(await exited).toBe(0);
+    expect(out.trim()).toBe("jobs=1");
+    expect(out).not.toContain(TOKEN);
+    const [job] = await q.next();
+    q.submit(job!.id, "woken");
+    expect((await reply).text).toBe("woken");
   });
 
   it("round trip: a user's message is answered by the session", async () => {

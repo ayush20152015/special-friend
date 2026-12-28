@@ -1,7 +1,8 @@
 import type { Prisma, PrismaClient } from "@prisma/client";
 import {
   BehaviourPreferences,
-  type BehaviourProfile,
+  BehaviourProfile,
+  ProfileEvidence,
   type FeedbackRequest,
   type UpdateBehaviourProfileRequest,
 } from "@sf/shared";
@@ -15,6 +16,34 @@ import { HttpError } from "../lib/errors.js";
  */
 export const DEFAULT_PREFERENCES: BehaviourPreferences = { language: "auto", responseLength: "medium", humour: 0.5, romance: "normal" };
 export const BEHAVIOUR_CACHE_VERSION = 1;
+
+const asRecord = (raw: unknown): Record<string, unknown> =>
+  raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
+
+/**
+ * Stored preferences, checked field by field: a missing, null or invalid setting gets its default and the
+ * others are kept, so one bad value can't turn a user's "no romance" back on.
+ */
+export function readBehaviourPreferences(raw: unknown): BehaviourPreferences {
+  const stored = asRecord(raw);
+  const f = BehaviourPreferences.shape;
+  return {
+    language: f.language.safeParse(stored.language).data ?? DEFAULT_PREFERENCES.language,
+    responseLength: f.responseLength.safeParse(stored.responseLength).data ?? DEFAULT_PREFERENCES.responseLength,
+    humour: f.humour.safeParse(stored.humour).data ?? DEFAULT_PREFERENCES.humour,
+    romance: f.romance.safeParse(stored.romance).data ?? DEFAULT_PREFERENCES.romance,
+  };
+}
+
+/** Stored evidence without entries that are null or incomplete. */
+function readEvidence(raw: unknown): BehaviourProfile["evidence"] {
+  return Object.fromEntries(
+    Object.entries(asRecord(raw)).flatMap(([k, v]) => {
+      const e = ProfileEvidence.safeParse(v);
+      return e.success ? [[k, e.data] as const] : [];
+    }),
+  );
+}
 
 const LENGTHS = ["short", "medium", "long"] as const;
 const ROMANCE = ["off", "subtle", "normal"] as const;
@@ -38,19 +67,21 @@ export function behaviourProfileService(prisma: PrismaClient, cache: Cache = noC
   async function readDb(userId: string): Promise<BehaviourProfile> {
     const row = await prisma.userBehaviorProfile.findUnique({ where: { userId } });
     if (!row) return { version: 0, preferences: { ...DEFAULT_PREFERENCES }, evidence: {} };
-    const prefs = BehaviourPreferences.safeParse({ ...DEFAULT_PREFERENCES, ...(row.preferences as object) });
     return {
       version: row.version,
-      preferences: prefs.success ? prefs.data : { ...DEFAULT_PREFERENCES },
-      evidence: (row.evidence ?? {}) as BehaviourProfile["evidence"],
+      preferences: readBehaviourPreferences(row.preferences),
+      evidence: readEvidence(row.evidence),
     };
   }
 
   const service = {
     async get(userId: string): Promise<BehaviourProfile> {
       const key = cache.keys.behaviour(userId);
-      const hit = await cache.getJson<{ v: number; userId: string; profile: BehaviourProfile }>(key);
-      if (hit && hit.v === BEHAVIOUR_CACHE_VERSION && hit.userId === userId) return hit.profile;
+      const hit = await cache.getJson<{ v: number; userId: string; profile: unknown }>(key);
+      if (hit && hit.v === BEHAVIOUR_CACHE_VERSION && hit.userId === userId) {
+        const cached = BehaviourProfile.safeParse(hit.profile);
+        if (cached.success) return cached.data; // a damaged entry counts as a miss
+      }
       const profile = await readDb(userId);
       await cache.setJson(key, { v: BEHAVIOUR_CACHE_VERSION, userId, profile }, cache.config.behaviourTtlS);
       return profile;
@@ -61,8 +92,8 @@ export function behaviourProfileService(prisma: PrismaClient, cache: Cache = noC
       const now = clock();
       const result = await prisma.$transaction(async (tx) => {
         const row = await tx.userBehaviorProfile.findUnique({ where: { userId } });
-        const current = row ? ({ ...DEFAULT_PREFERENCES, ...(row.preferences as object) } as BehaviourPreferences) : { ...DEFAULT_PREFERENCES };
-        const evidence = { ...((row?.evidence ?? {}) as BehaviourProfile["evidence"]) };
+        const current = readBehaviourPreferences(row?.preferences);
+        const evidence = readEvidence(row?.evidence);
         const changed = (Object.keys(patch) as Array<keyof BehaviourPreferences>).filter(
           (k) => patch[k] !== undefined && patch[k] !== current[k],
         );

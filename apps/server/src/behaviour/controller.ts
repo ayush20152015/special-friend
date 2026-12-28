@@ -24,6 +24,37 @@ export const rulesBehaviour = (): BehaviourController => ({
   predict: async ({ message, stage }) => rulesController({ message, stage }),
 });
 
+/**
+ * Runs a controller for the chat. If it throws or returns something off-contract (null, missing or NaN
+ * fields), the rules answer instead, so a broken model never blocks a reply.
+ */
+export async function predictSafely(controller: BehaviourController, input: BehaviourInput): Promise<{ controller: string; signals: BehaviourSignals }> {
+  let why: string;
+  try {
+    const parsed = BehaviourSignals.safeParse(await controller.predict(input));
+    if (parsed.success) return { controller: controller.name, signals: parsed.data };
+    why = `contract violation at ${parsed.error.issues[0]?.path.join(".") || "root"}`;
+  } catch (err) {
+    why = (err as Error)?.name ?? "Error"; // never the message: it could quote content
+  }
+  metrics.inc("behaviour.controller_failed");
+  console.warn(`[behaviour] ${controller.name} failed (${why}); using rules`);
+  const rules = rulesBehaviour();
+  return { controller: rules.name, signals: await rules.predict(input) };
+}
+
+/** Limits of the ML service (ml/sf_behaviour/serve.py): non-empty text turns, the last one from the user. */
+const REMOTE_MAX_TURNS = 7;
+const REMOTE_MAX_CHARS = 2000;
+
+function remoteContext(input: BehaviourInput): BehaviourInput["context"] {
+  const turns = (input.context ?? [])
+    .filter((t) => typeof t?.content === "string" && t.content.trim())
+    .map((t) => ({ role: t.role, content: t.content.slice(-REMOTE_MAX_CHARS) })) // merged turns can be longer; the end is newest
+    .slice(-REMOTE_MAX_TURNS);
+  return turns.at(-1)?.role === "user" ? turns : [{ role: "user", content: input.message.slice(-REMOTE_MAX_CHARS) }];
+}
+
 const STAGE_NAMES = ["getting_to_know", "getting_to_know", "friends", "close_friends", "growing_closer"];
 
 export function remoteBehaviour(url: string, opts: { timeoutMs?: number; fetchImpl?: typeof fetch; token?: string } = {}): BehaviourController {
@@ -37,7 +68,7 @@ export function remoteBehaviour(url: string, opts: { timeoutMs?: number; fetchIm
         const res = await doFetch(new URL("/predict", url), {
           method: "POST",
           headers: { "content-type": "application/json", ...(opts.token ? { authorization: `Bearer ${opts.token}` } : {}) },
-          body: JSON.stringify({ context: input.context.slice(-7), stage: STAGE_NAMES[input.stage] ?? "getting_to_know" }),
+          body: JSON.stringify({ context: remoteContext(input), stage: STAGE_NAMES[input.stage] ?? "getting_to_know" }),
           signal: AbortSignal.timeout(opts.timeoutMs ?? 1500),
         });
         if (!res.ok) throw new Error(`status ${res.status}`);

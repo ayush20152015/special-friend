@@ -182,4 +182,20 @@ describe("internal endpoint", () => {
     expect(latest.body.run).toMatchObject({ status: "succeeded", runDate: "2026-12-13" });
     expect((await request(app()).post("/internal/personalization/run").set("Authorization", `Bearer ${secret}`).send({ date: "13-12-2026" })).status).toBe(400);
   });
+
+  it("a database failure answers 500 instead of crashing the server", async () => {
+    const boom = async () => { throw new Error("db down"); };
+    const broken = createApp({ checkDb: async () => true, personalization: { job: { run: boom, latest: boom, get: boom } as never, secret } });
+    const crashes: unknown[] = [];
+    const onCrash = (e: unknown) => crashes.push(e);
+    process.on("unhandledRejection", onCrash);
+    try {
+      for (const req of [request(broken).post("/internal/personalization/run"), request(broken).get("/internal/personalization/runs/latest")]) {
+        expect((await req.set("Authorization", `Bearer ${secret}`).timeout(1000)).status).toBe(500);
+      }
+      expect(crashes).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", onCrash);
+    }
+  });
 });

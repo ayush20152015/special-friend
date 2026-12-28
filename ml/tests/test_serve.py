@@ -129,3 +129,24 @@ def test_model_errors_and_logs_never_include_content(server, caplog):
     text = caplog.text
     assert "predict intent=celebration" in text
     assert "selection" not in text and "secret message" not in text and "kaisa" not in text
+
+
+@pytest.mark.parametrize("body", [None, [], "x", {"context": None}, {"context": [None]}, {"context": [{"role": "user", "content": None}]},
+                                  {"context": [{"role": None, "content": "hi"}]}, {"context": ctx, "stage": []}])
+def test_null_and_wrong_types_are_bad_requests(server, body):
+    assert call(server(Fake()), "/predict", body=body, raw=json.dumps(body).encode())[0] == 400
+
+
+@pytest.mark.parametrize("out", [{**VALID, "empathy": float("nan")}, {**VALID, "confidence": None}, {**VALID, "user_emotion": None}])
+def test_nan_or_null_output_is_a_contract_violation(server, out):
+    status, body = call(server(Fake(out=out)), "/predict", {"context": ctx})
+    assert status == 500 and body["error"]["code"] == "contract_violation"
+
+
+def test_a_predictor_that_returns_nothing_is_refused(server):
+    class Nothing(Fake):
+        def predict(self, context, stage=None):
+            return None
+
+    status, body = call(server(Nothing()), "/predict", {"context": ctx})
+    assert status == 500 and body["error"]["code"] == "contract_violation"

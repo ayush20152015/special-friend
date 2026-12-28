@@ -59,7 +59,7 @@ trigger mode, a small script does the waiting instead and costs nothing:
 
 - **The script:** `scripts/connector-wait.sh` holds `GET /connector/wait` open. That keeps the session
   online, and the script exits with `jobs=N` the moment a message is waiting.
-- **The session:** it runs the script as a background **Monitor** and goes idle. When the script exits, the
+- **The session:** it runs the script as a **background Bash task** and goes idle. When the script exits, the
   session wakes, calls `get_reply_jobs` with `wait_seconds: 0`, answers every job, and runs the script
   again.
 - **Usage:** Claude usage is spent only on real messages.
@@ -67,11 +67,19 @@ trigger mode, a small script does the waiting instead and costs nothing:
 Session prompt for trigger mode:
 ```
 Reply writer for The Special Friend, trigger mode. Loop:
-1. Start `sh scripts/connector-wait.sh` with the Monitor tool (it exits when messages are waiting) and stay idle.
+1. Run `sh scripts/connector-wait.sh` with the Bash tool and run_in_background: true, then stay idle. Don't use
+   Monitor (it expires after 30 minutes). The script exits when messages are waiting.
 2. When it exits, call get_reply_jobs (wait_seconds 0), answer every job in character with submit_reply,
    and call get_reply_jobs once more (wait_seconds 0) to catch anything that arrived meanwhile.
-3. Go back to step 1. Use no other tools.
+3. Go back to step 1, also if the script stopped for any other reason, except "token rejected": then stop and
+   say so. Keep exactly one copy running. Use no other tools.
 ```
+
+**Why not Monitor?** It has to be restarted every 30 minutes. On 15 Dec 2026 one restart hit a network drop, the
+session's turn failed, and nothing woke it again. The script itself retries for as long as it takes.
+
+**Keeping the Mac awake:** on mains power the script stops the Mac from idle-sleeping while it waits. On battery, or
+with the lid closed, the Mac sleeps and Gemini answers until it wakes. `SF_KEEP_AWAKE=0` turns this off.
 
 ## Other clients
 - **Claude desktop app (Code tab):** add the same MCP server, then start a session in the same way.

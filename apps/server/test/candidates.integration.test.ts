@@ -9,7 +9,8 @@ import { candidateRejection, extractCandidates, similarity } from "../src/memory
 import { FakeProvider, makeApp, prisma, resetDb, signUp } from "./helpers.js";
 
 const llm = new FakeProvider();
-let now = new Date("2026-12-12T10:00:00Z");
+// Starts at the real time: the HTTP app and database use the real clock, so a fixed date would "expire" one day.
+let now = new Date();
 const chat = () => chatService({ prisma, llm, historyTurns: 20, retryBackoffMs: 0, rng: () => 0.9, clock: () => now });
 
 beforeEach(async () => {
@@ -17,7 +18,7 @@ beforeEach(async () => {
   await seedCharacter(prisma);
   llm.queue = [];
   llm.calls = [];
-  now = new Date("2026-12-12T10:00:00Z");
+  now = new Date();
 });
 afterAll(() => prisma.$disconnect());
 

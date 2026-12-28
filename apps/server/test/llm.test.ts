@@ -41,7 +41,9 @@ describe("GeminiProvider", () => {
     const { thinkingConfigFor } = await import("../src/llm/gemini.js");
     expect(thinkingConfigFor("gemini-2.5-flash")).toEqual({ thinkingConfig: { thinkingBudget: 0 } });
     expect(thinkingConfigFor("gemini-3-flash")).toEqual({ thinkingConfig: { thinkingLevel: "low" } });
-    expect(thinkingConfigFor("gemini-flash-latest")).toEqual({});
+    expect(thinkingConfigFor("gemini-flash-latest")).toEqual({ thinkingConfig: { thinkingLevel: "low" } });
+    expect(thinkingConfigFor("gemini-flash-lite-latest")).toEqual({});
+    expect(thinkingConfigFor("gemini-3.1-flash-lite")).toEqual({});
   });
 
   it("maps 500 to retryable provider_error and 400 to non-retryable", async () => {
@@ -52,6 +54,12 @@ describe("GeminiProvider", () => {
   it("rejects malformed and empty responses", async () => {
     await expect(make((async () => new Response("not json", { status: 200 })) as any).generate(req)).rejects.toMatchObject({ kind: "malformed_response" });
     await expect(make((async () => jsonRes(200, { candidates: [] })) as any).generate(req)).rejects.toMatchObject({ kind: "malformed_response" });
+  });
+
+  it("times out when the response body stalls", async () => {
+    const stall = (async (_u: string, init: RequestInit) =>
+      new Response(new ReadableStream({ start: (c) => init.signal!.addEventListener("abort", () => c.error(Object.assign(new Error("aborted"), { name: "AbortError" }))) }), { status: 200 })) as any;
+    await expect(make(stall, 20).generate(req)).rejects.toMatchObject({ kind: "timeout" });
   });
 
   it("times out", async () => {

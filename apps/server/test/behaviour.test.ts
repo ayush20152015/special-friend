@@ -134,6 +134,21 @@ describe("remote controller", () => {
     const f = (async () => new Response(JSON.stringify(valid))) as unknown as typeof fetch;
     expect((await remoteBehaviour("http://ml.test", { fetchImpl: f }).predict(input)).model_version).toBe("behaviour-v0-test");
   });
+  it("sends only turns the service accepts: text, at most 2000 characters, ending with the user", async () => {
+    const sent: any[] = [];
+    const f = (async (_u: unknown, init: RequestInit) => {
+      sent.push(JSON.parse(init.body as string).context);
+      return new Response(JSON.stringify(valid));
+    }) as unknown as typeof fetch;
+    const ml = remoteBehaviour("http://ml.test", { fetchImpl: f });
+    await ml.predict({ ...input, context: [{ role: "assistant", content: " " }, { role: "user", content: null as never }, { role: "user", content: `${"x".repeat(2500)}end` }] });
+    expect(sent[0]).toHaveLength(1);
+    expect(sent[0][0].content).toHaveLength(2000);
+    expect(sent[0][0].content).toMatch(/end$/);
+    for (const context of [[], undefined as never]) await ml.predict({ ...input, context });
+    expect(sent[1]).toEqual([{ role: "user", content: input.message }]);
+    expect(sent[2]).toEqual(sent[1]);
+  });
   it("falls back to rules on invalid output, errors and timeouts", async () => {
     const bad = (async () => new Response(JSON.stringify({ ...valid, response_intent: "flirt_hard" }))) as unknown as typeof fetch;
     const err = (async () => new Response("x", { status: 500 })) as unknown as typeof fetch;

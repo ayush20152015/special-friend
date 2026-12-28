@@ -1,7 +1,7 @@
 import type { PrismaClient, User } from "@prisma/client";
 import { CHARACTER_ID } from "../character/profile.js";
 import { vectorStore } from "../embeddings/store.js";
-import { localTime } from "../lib/time.js";
+import { localTime, safeTimezone } from "../lib/time.js";
 import { selectLore, type LoreItem } from "../lore/select.js";
 import type { RelationshipMemory } from "../memory/relationshipMemory.js";
 import type { RetrievedMemory, UserMemoryService } from "../memory/userMemory.js";
@@ -12,7 +12,7 @@ import type { RelationshipService } from "../relationship/service.js";
 import { stageConfig } from "../relationship/stages.js";
 import { buildSystemPrompt } from "./prompt.js";
 import type { BehaviourSignals } from "@sf/shared";
-import type { BehaviourController } from "../behaviour/controller.js";
+import { predictSafely, type BehaviourController } from "../behaviour/controller.js";
 import { applyPolicy } from "../behaviour/policy.js";
 import { behaviourSection, profileNotes } from "../behaviour/prompt.js";
 import { DEFAULT_PREFERENCES, type BehaviourProfileService } from "../behaviour/profile.js";
@@ -67,7 +67,7 @@ const SOURCE_LABEL: Record<string, string> = {
 
 /** Provenance line for a retrieved memory, with dates in the user's timezone. */
 export function provenance(m: RetrievedMemory, timeZone: string): string {
-  const fmt = (d: Date) => new Intl.DateTimeFormat("en-GB", { timeZone, day: "numeric", month: "short", year: "numeric" }).format(d);
+  const fmt = (d: Date) => new Intl.DateTimeFormat("en-GB", { timeZone: safeTimezone(timeZone), day: "numeric", month: "short", year: "numeric" }).format(d);
   const said = `${SOURCE_LABEL[m.source] ?? "saved"} on ${fmt(m.createdAt)}`;
   const corrected = m.version > 1 && m.lastConfirmedAt ? `; corrected on ${fmt(m.lastConfirmedAt)}` : "";
   return `${said}${corrected}`;
@@ -120,7 +120,7 @@ export async function assembleContext(
   let behaviour: BehaviourOutcome | undefined;
   let behaviourText: string | undefined;
   if (deps.behaviour && message.trim() && !args.tone) {
-    const predicted = await deps.behaviour.predict({ message, context: args.context ?? [{ role: "user", content: message }], stage: state.stage });
+    const { controller, signals: predicted } = await predictSafely(deps.behaviour, { message, context: args.context ?? [{ role: "user", content: message }], stage: state.stage });
     const policy = applyPolicy({
       signals: predicted,
       safety: detectSafety(message),
@@ -128,7 +128,7 @@ export async function assembleContext(
       paused: state.paused,
       preferences: profile.preferences,
     });
-    behaviour = { controller: deps.behaviour.name, signals: policy.signals, applied: policy.applied, profileVersion: profile.version };
+    behaviour = { controller, signals: policy.signals, applied: policy.applied, profileVersion: profile.version };
     behaviourText = behaviourSection(policy.signals, policy.constraints);
     const forced = policyTone(policy.signals, policy.applied);
     if (forced) mood = { tone: forced, reason: `behaviour policy: ${policy.signals.response_intent}` };

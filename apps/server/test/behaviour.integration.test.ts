@@ -130,3 +130,59 @@ describe("behaviour profile API", () => {
     expect(await prisma.userFeedbackEvent.count()).toBe(0);
   });
 });
+
+describe("missing or damaged personality data", () => {
+  const store = (userId: string, preferences: unknown, evidence: unknown = {}) =>
+    prisma.userBehaviorProfile.create({ data: { userId, version: 3, preferences: preferences as never, evidence: evidence as never } });
+
+  it("one null setting doesn't reset the others (romance stays off)", async () => {
+    const { alice, send } = await setup();
+    await store(alice.userId, { language: "hindi", romance: "off", humour: null, responseLength: "huge" });
+    const { profile } = (await alice.get("/me/behaviour-profile")).body;
+    expect(profile).toMatchObject({ version: 3, preferences: { language: "hindi", romance: "off", humour: 0.5, responseLength: "medium" } });
+    const { system } = await send("kya chal raha hai");
+    expect(system).toMatch(/no flirting or romance/);
+  });
+
+  it("updating a damaged profile repairs it", async () => {
+    const { alice } = await setup();
+    await store(alice.userId, { romance: "off", humour: null }, { romance: null, humour: "x" });
+    expect((await alice.post("/me/feedback").send({ kind: "too_long" })).status).toBe(201);
+    const row = await prisma.userBehaviorProfile.findUniqueOrThrow({ where: { userId: alice.userId } });
+    expect(row.preferences).toEqual({ language: "auto", responseLength: "short", humour: 0.5, romance: "off" });
+    expect(Object.keys(row.evidence as object)).toEqual(["responseLength"]);
+  });
+
+  it("a damaged cache entry is ignored and read again from Postgres", async () => {
+    const cache = redisCache(TEST_REDIS_URL, config);
+    caches.push(cache);
+    const { alice, send } = await setup({ cache });
+    await send("hi"); // connection is up
+    await store(alice.userId, { romance: "off" });
+    for (const profile of [null, {}, { version: 1, preferences: null, evidence: {} }]) {
+      await redis.set(`btest:user:${alice.userId}:behaviour`, JSON.stringify({ v: 1, userId: alice.userId, profile }));
+      expect((await send("kya chal raha hai")).system).toMatch(/no flirting or romance/);
+    }
+  });
+
+  it("a controller that throws or returns nothing usable never blocks the reply", async () => {
+    const bad: Array<BehaviourController["predict"]> = [
+      async () => { throw new Error("model crashed"); },
+      async () => null as never,
+      async (i) => ({ ...rulesController(i), user_emotion: null, romance: Number.NaN }) as never,
+    ];
+    for (const predict of bad) {
+      await resetDb();
+      const { send, lastBehaviour } = await setup({ behaviour: { name: "remote", predict } });
+      const { system } = await send("yaar aaj interview mein fail ho gaya");
+      expect(system).toMatch(/## Behaviour for this reply/);
+      expect(await lastBehaviour()).toMatchObject({ model_version: "behaviour-rules-v1", controller: "rules" });
+    }
+  });
+
+  it("an unknown timezone never blocks the reply", async () => {
+    const { alice, send } = await setup();
+    await prisma.user.update({ where: { id: alice.userId }, data: { timezone: "Mars/Base" } });
+    await send("hi");
+  });
+});

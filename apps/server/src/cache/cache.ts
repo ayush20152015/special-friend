@@ -61,7 +61,7 @@ export interface Cache {
 export function normalizeRecent(entries: CachedMessage[], conversationId: string, max: number): CachedMessage[] {
   const byId = new Map<string, { m: CachedMessage; i: number }>();
   entries.forEach((m, i) => {
-    if (m && m.conversationId === conversationId && (m.role === "user" || m.role === "assistant") && !byId.has(m.id)) {
+    if (m && typeof m.content === "string" && m.conversationId === conversationId && (m.role === "user" || m.role === "assistant") && !byId.has(m.id)) {
       byId.set(m.id, { m, i });
     }
   });

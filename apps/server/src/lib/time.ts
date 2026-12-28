@@ -1,3 +1,5 @@
+import { DEFAULT_TIMEZONE } from "@sf/shared";
+
 /** Timezone helpers. All scheduling uses the user's IANA timezone, never the server's. */
 
 export function isValidTimezone(tz: string): boolean {
@@ -8,6 +10,9 @@ export function isValidTimezone(tz: string): boolean {
     return false;
   }
 }
+
+/** The timezone, or the default when it is missing or unknown (Intl would throw). */
+export const safeTimezone = (tz: string | null | undefined): string => (tz && isValidTimezone(tz) ? tz : DEFAULT_TIMEZONE);
 
 export interface LocalTime {
   /** YYYY-MM-DD in the user's timezone */
@@ -21,7 +26,7 @@ export interface LocalTime {
 
 export function localTime(now: Date, timeZone: string): LocalTime {
   const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone,
+    timeZone: safeTimezone(timeZone),
     year: "numeric",
     month: "2-digit",
     day: "2-digit",

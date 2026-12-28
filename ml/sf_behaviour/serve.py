@@ -20,6 +20,7 @@ from __future__ import annotations
 import hmac
 import json
 import logging
+import math
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -129,6 +130,11 @@ def make_handler(predictor: Predictor, *, model_version: str, token: str | None 
             except Exception as e:  # noqa: BLE001 - report the kind only
                 log.error("predict failed: %s", type(e).__name__)
                 return self._error(500, "predict_failed", "prediction failed")
+            # JSON Schema ranges let NaN through, and NaN isn't valid JSON.
+            bad = [k for k, v in out.items() if isinstance(v, float) and not math.isfinite(v)] if isinstance(out, dict) else []
+            if bad:
+                log.error("output is not a finite number at %s", bad[0])
+                return self._error(500, "contract_violation", "model output failed validation")
             errors = sorted(OUTPUT_VALIDATOR.iter_errors(out), key=lambda e: list(e.path))
             if errors:
                 log.error("output violates contract at %s", "/".join(map(str, errors[0].path)))

@@ -14,7 +14,7 @@ export class GeminiProvider implements LlmProvider {
   private fetchImpl: typeof fetch;
 
   constructor(private opts: GeminiOptions) {
-    this.timeoutMs = opts.timeoutMs ?? 45_000;
+    this.timeoutMs = opts.timeoutMs ?? 20_000;
     this.fetchImpl = opts.fetchImpl ?? fetch;
   }
 
@@ -34,6 +34,7 @@ export class GeminiProvider implements LlmProvider {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this.timeoutMs);
     let res: Response;
+    let json: any;
     try {
       res = await this.fetchImpl(url, {
         method: "POST",
@@ -41,7 +42,17 @@ export class GeminiProvider implements LlmProvider {
         body: JSON.stringify(body),
         signal: controller.signal,
       });
+      // Read the body inside the timeout too: a response that stalls half-way must not hang the reply.
+      if (res.ok) {
+        const raw = await res.text();
+        try {
+          json = JSON.parse(raw);
+        } catch {
+          throw new LlmError("malformed_response", "Provider returned invalid JSON");
+        }
+      }
     } catch (err) {
+      if (err instanceof LlmError) throw err;
       // Not retried: a second slow attempt would only double the user's wait.
       if ((err as Error).name === "AbortError") throw new LlmError("timeout", "Provider timed out", false, `no response in ${this.timeoutMs}ms`);
       throw new LlmError("provider_error", "Could not reach provider", true, (err as Error).name);
@@ -56,12 +67,6 @@ export class GeminiProvider implements LlmProvider {
       throw new LlmError("provider_error", `Provider rejected request (${res.status})`, false, detail);
     }
 
-    let json: any;
-    try {
-      json = await res.json();
-    } catch {
-      throw new LlmError("malformed_response", "Provider returned invalid JSON");
-    }
     if (json?.promptFeedback?.blockReason) throw new LlmError("blocked", "Provider blocked the prompt", false, String(json.promptFeedback.blockReason));
     const candidate = json?.candidates?.[0];
     // Skip hidden reasoning parts ("thought": true) that some models return.
@@ -77,7 +82,10 @@ export class GeminiProvider implements LlmProvider {
 /** Turn reasoning down for chat: faster, cheaper replies. Unknown models are left at their default. */
 export function thinkingConfigFor(model: string): { thinkingConfig?: Record<string, unknown> } {
   if (/gemini-2\.5-flash/.test(model)) return { thinkingConfig: { thinkingBudget: 0 } };
-  if (/gemini-3/.test(model)) return { thinkingConfig: { thinkingLevel: "low" } };
+  // Flash-Lite 3.x already defaults to minimal thinking; "low" would slow it down.
+  if (/flash-lite/.test(model)) return {};
+  // gemini-flash-latest is a Gemini 3+ Flash, whose default (medium) makes chat replies slow.
+  if (/gemini-3|gemini-flash-latest/.test(model)) return { thinkingConfig: { thinkingLevel: "low" } };
   return {};
 }
 

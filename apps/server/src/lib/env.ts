@@ -7,8 +7,8 @@ const EnvSchema = z.object({
   LLM_PROVIDER: z.enum(["mock", "gemini"]).default("mock"),
   GEMINI_API_KEY: z.string().trim().optional(),
   GEMINI_MODEL: z.string().default("gemini-flash-latest"),
-  /** Comma-separated models tried in order when the main one is rate-limited (each has its own free quota). */
-  GEMINI_FALLBACK_MODELS: z.string().default("gemini-flash-lite-latest,gemini-2.0-flash"),
+  /** Comma-separated models tried in order when the main one fails or is rate-limited (each has its own free quota). */
+  GEMINI_FALLBACK_MODELS: z.string().default("gemini-flash-lite-latest,gemini-3.1-flash-lite"),
   /** Optional ML Behaviour Controller service (ml/scripts/serve.py). Unset = rules controller. */
   BEHAVIOUR_SERVICE_URL: z.string().url().optional(),
   BEHAVIOUR_TIMEOUT_MS: z.coerce.number().int().min(100).default(1500),
@@ -24,7 +24,8 @@ const EnvSchema = z.object({
   RETENTION_DAYS: z.coerce.number().int().min(0).default(180),
   /** Comma-separated browser origins allowed to call the API (e.g. the website). Unset = any origin. */
   CORS_ORIGINS: z.string().optional(),
-  LLM_TIMEOUT_MS: z.coerce.number().int().positive().default(45_000),
+  /** Per model. Three models in a row must fit in the website's 75 s request timeout. */
+  LLM_TIMEOUT_MS: z.coerce.number().int().positive().default(20_000),
   JWT_SECRET: z.string().trim().min(32).optional(),
   JWT_EXPIRES_IN: z.string().default("7d"),
   TELEGRAM_BOT_TOKEN: z.string().trim().min(20).optional(),

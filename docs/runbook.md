@@ -24,6 +24,9 @@ They reset on every restart.
    - **`lastOutcome: llm_error` and `lastFailure` mentioning `429 RESOURCE_EXHAUSTED`:** the Gemini quota is
      used up. The server already tries `GEMINI_FALLBACK_MODELS`. Otherwise wait for the daily reset
      (around 13:30 IST) or enable billing in Google AI Studio.
+   - **`lastOutcome: llm_error` and `lastFailure` mentioning `llm_timeout` or `404`:** every model in the chain
+     failed. The `[llm] provider #N failed` log lines say why for each one. A `404` means Google retired that
+     model: update `GEMINI_MODEL` or `GEMINI_FALLBACK_MODELS`.
    - **`webhook` other than `ok`:** read `checkError`. `401` means a bad `TELEGRAM_BOT_TOKEN`; a network
      error means Render can't reach Telegram. The watchdog repairs the webhook within 10 minutes.
    - **`updatesHandled` is 0 after you message the bot:** Telegram isn't reaching this server. Another

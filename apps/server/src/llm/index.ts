@@ -44,14 +44,16 @@ function baseProvider(env: Env): LlmProvider {
 }
 
 /**
- * Tries each provider in order, moving on when one is rate-limited or out of quota (429). Each Gemini
- * model has its own free-tier quota, so a lighter model keeps her talking when the main one runs out.
- * A provider that hit its limit is skipped for a cool-down so we don't spend a request on it every message.
+ * Tries each provider in order, moving on when one is out of quota (429), times out, errors (5xx, or 404 for
+ * a retired model) or returns nothing usable. Each Gemini model has its own free-tier quota and capacity, so
+ * a lighter model keeps her talking when the main one can't. Only a blocked prompt is final.
+ * A provider that failed is skipped for a cool-down, so not every message waits for it: long for quota,
+ * short for timeouts and errors, which usually pass.
  */
 export class FallbackProvider implements LlmProvider {
   readonly name: string;
   private coolUntil = new Map<number, number>();
-  constructor(private providers: LlmProvider[], private coolDownMs = 10 * 60_000, private now = () => Date.now()) {
+  constructor(private providers: LlmProvider[], private coolDownMs = 10 * 60_000, private now = () => Date.now(), private errorCoolDownMs = 2 * 60_000) {
     this.name = providers[0]!.name;
   }
 
@@ -63,9 +65,12 @@ export class FallbackProvider implements LlmProvider {
         return await p.generate(req);
       } catch (err) {
         lastErr = err;
-        if (!(err instanceof LlmError && err.kind === "rate_limited")) throw err;
-        this.coolUntil.set(i, this.now() + this.coolDownMs);
-        console.warn(`[llm] provider #${i} rate-limited; trying next`);
+        if (!(err instanceof LlmError) || err.kind === "blocked") throw err;
+        if (err.kind !== "malformed_response") {
+          this.coolUntil.set(i, this.now() + (err.kind === "rate_limited" ? this.coolDownMs : this.errorCoolDownMs));
+        }
+        const next = i < this.providers.length - 1 ? "trying next" : "no more models";
+        console.warn(`[llm] provider #${i} failed (${err.kind}: ${err.detail ?? "-"}); ${next}`);
       }
     }
     throw lastErr;
